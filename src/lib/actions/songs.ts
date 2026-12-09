@@ -1,0 +1,169 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import type { Profile, SongLog, SongLogInput } from "@/types/song";
+
+export async function createSongAction(
+  input: SongLogInput
+): Promise<{ data?: SongLog; error?: string }> {
+  const supabase = await createClient();
+  if (!supabase) {
+    return { error: "Supabase is not configured" };
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "ログインが必要です" };
+  }
+
+  const { data, error } = await supabase
+    .from("song_logs")
+    .insert({
+      user_id: user.id,
+      listened_date: input.listened_date,
+      title: input.title.trim(),
+      artist: input.artist?.trim() || null,
+      artwork_url: input.artwork_url || null,
+      preview_url: input.preview_url || null,
+      external_url: input.external_url || null,
+      rating: input.rating ?? null,
+      tags: input.tags ?? [],
+      memo: input.memo?.trim() || null,
+      bpm: input.bpm ?? null,
+      musical_key: input.musical_key?.trim() || null,
+      is_public: input.is_public ?? true,
+    })
+    .select("*")
+    .single();
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/");
+  return { data: data as SongLog };
+}
+
+export async function updateSongAction(
+  id: string,
+  input: Partial<SongLogInput>
+): Promise<{ data?: SongLog; error?: string }> {
+  const supabase = await createClient();
+  if (!supabase) {
+    return { error: "Supabase is not configured" };
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "ログインが必要です" };
+  }
+
+  const { data, error } = await supabase
+    .from("song_logs")
+    .update({
+      ...(input.listened_date !== undefined && {
+        listened_date: input.listened_date,
+      }),
+      ...(input.title !== undefined && { title: input.title.trim() }),
+      ...(input.artist !== undefined && {
+        artist: input.artist?.trim() || null,
+      }),
+      ...(input.artwork_url !== undefined && {
+        artwork_url: input.artwork_url || null,
+      }),
+      ...(input.preview_url !== undefined && {
+        preview_url: input.preview_url || null,
+      }),
+      ...(input.external_url !== undefined && {
+        external_url: input.external_url || null,
+      }),
+      ...(input.rating !== undefined && { rating: input.rating }),
+      ...(input.tags !== undefined && { tags: input.tags }),
+      ...(input.memo !== undefined && { memo: input.memo?.trim() || null }),
+      ...(input.bpm !== undefined && { bpm: input.bpm }),
+      ...(input.musical_key !== undefined && {
+        musical_key: input.musical_key?.trim() || null,
+      }),
+      ...(input.is_public !== undefined && { is_public: input.is_public }),
+    })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .select("*")
+    .single();
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/");
+  revalidatePath(`/share/${id}`);
+  return { data: data as SongLog };
+}
+
+export async function deleteSongAction(
+  id: string
+): Promise<{ success?: boolean; error?: string }> {
+  const supabase = await createClient();
+  if (!supabase) {
+    return { error: "Supabase is not configured" };
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "ログインが必要です" };
+  }
+
+  const { error } = await supabase
+    .from("song_logs")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/");
+  return { success: true };
+}
+
+export async function updateProfileVisibilityAction(
+  isPublic: boolean
+): Promise<{ data?: Profile; error?: string }> {
+  const supabase = await createClient();
+  if (!supabase) {
+    return { error: "Supabase is not configured" };
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "ログインが必要です" };
+  }
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({ is_public: isPublic })
+    .eq("id", user.id)
+    .select("*")
+    .single();
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/");
+  return { data: data as Profile };
+}
