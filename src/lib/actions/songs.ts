@@ -48,6 +48,55 @@ export async function createSongAction(
   return { data: data as SongLog };
 }
 
+export async function bulkCreateSongsAction(
+  inputs: SongLogInput[]
+): Promise<{ data?: SongLog[]; error?: string }> {
+  const supabase = await createClient();
+  if (!supabase) {
+    return { error: "Supabase is not configured" };
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "ログインが必要です" };
+  }
+
+  if (inputs.length === 0) {
+    return { data: [] };
+  }
+
+  const rows = inputs.map((input) => ({
+    user_id: user.id,
+    listened_date: input.listened_date,
+    title: input.title.trim(),
+    artist: input.artist?.trim() || null,
+    artwork_url: input.artwork_url || null,
+    preview_url: input.preview_url || null,
+    external_url: input.external_url || null,
+    rating: input.rating ?? null,
+    tags: input.tags ?? [],
+    memo: input.memo?.trim() || null,
+    bpm: input.bpm ?? null,
+    musical_key: input.musical_key?.trim() || null,
+    is_public: input.is_public ?? true,
+  }));
+
+  const { data, error } = await supabase
+    .from("song_logs")
+    .insert(rows)
+    .select("*");
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/");
+  return { data: (data as SongLog[]) ?? [] };
+}
+
 export async function updateSongAction(
   id: string,
   input: Partial<SongLogInput>

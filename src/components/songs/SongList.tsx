@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CloudUpload,
   Disc3,
   Hash,
   LayoutGrid,
@@ -34,6 +35,7 @@ import type {
 } from "@/types/song";
 import { DEMO_PROFILE, SEED_SONGS } from "@/data/seedSongs";
 import {
+  bulkCreateSongsAction,
   createSongAction,
   deleteSongAction,
   updateSongAction,
@@ -97,6 +99,9 @@ export function SongList({
     initialSongs ?? (mode === "local" ? SEED_SONGS : [])
   );
   const [hydrated, setHydrated] = useState(mode === "supabase" || readOnly);
+  const [localSavedSongs, setLocalSavedSongs] = useState<SongLog[]>([]);
+  const [isMigratingLocal, setIsMigratingLocal] = useState(false);
+  const [migrationDismissed, setMigrationDismissed] = useState(false);
 
   const [activeSection, setActiveSection] = useState<NavSection>("day");
   const [viewMode, setViewMode] = useState<ViewMode>("date");
@@ -141,22 +146,28 @@ export function SongList({
     }, 3200);
   };
 
-  // Load from localStorage in local mode
+  // Load from localStorage in local mode, or detect local songs for migration in supabase mode
   useEffect(() => {
-    if (mode !== "local" || readOnly) return;
+    if (readOnly) return;
     queueMicrotask(() => {
       try {
         const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as SongLog[];
           if (Array.isArray(parsed) && parsed.length > 0) {
-            setSongs(parsed);
+            if (mode === "local") {
+              setSongs(parsed);
+            } else {
+              setLocalSavedSongs(parsed);
+            }
           }
         }
       } catch {
         // Ignore corrupt storage
       } finally {
-        setHydrated(true);
+        if (mode === "local") {
+          setHydrated(true);
+        }
       }
     });
   }, [mode, readOnly]);
@@ -542,15 +553,14 @@ export function SongList({
       }
 
       if (mode === "supabase") {
-        let added = 0;
-        for (const item of fresh) {
-          const res = await createSongAction(item);
-          if (res.data) {
-            setSongs((prev) => [res.data!, ...prev]);
-            added++;
-          }
+        const res = await bulkCreateSongsAction(fresh);
+        if (res.error) {
+          showToast(`取り込みに失敗しました: ${res.error}`);
+        } else {
+          const created = res.data ?? [];
+          setSongs((prev) => [...created, ...prev]);
+          showToast(`Excelから${created.length}曲を取り込みました!`);
         }
-        showToast(`Excelから${added}曲を取り込みました!`);
       } else {
         const newLogs: SongLog[] = fresh.map((item, idx) => ({
           ...item,
@@ -565,6 +575,77 @@ export function SongList({
       showToast("Excelファイルの読み込みに失敗しました");
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const localPendingSongs = useMemo(() => {
+    if (mode !== "supabase" || readOnly || localSavedSongs.length === 0) {
+      return [];
+    }
+    const existingKeys = new Set(
+      songs.map((s) => `${s.listened_date}::${s.title.trim().toLowerCase()}`)
+    );
+    return localSavedSongs.filter(
+      (s) =>
+        !existingKeys.has(
+          `${s.listened_date}::${s.title.trim().toLowerCase()}`
+        )
+    );
+  }, [mode, readOnly, localSavedSongs, songs]);
+
+  const handleMigrateToCloud = async (
+    sourceSongs: SongLog[],
+    sourceLabel: string
+  ) => {
+    if (mode !== "supabase" || isMigratingLocal || sourceSongs.length === 0) {
+      return;
+    }
+
+    const existingKeys = new Set(
+      songs.map((s) => `${s.listened_date}::${s.title.trim().toLowerCase()}`)
+    );
+    const freshInputs: SongLogInput[] = sourceSongs
+      .filter(
+        (s) =>
+          !existingKeys.has(
+            `${s.listened_date}::${s.title.trim().toLowerCase()}`
+          )
+      )
+      .map((s) => ({
+        listened_date: s.listened_date,
+        title: s.title,
+        artist: s.artist,
+        artwork_url: s.artwork_url,
+        preview_url: s.preview_url,
+        external_url: s.external_url,
+        rating: s.rating,
+        tags: s.tags ?? [],
+        memo: s.memo,
+        bpm: s.bpm,
+        musical_key: s.musical_key,
+        is_public: s.is_public,
+      }));
+
+    if (freshInputs.length === 0) {
+      showToast("すべての曲はすでにクラウドに登録済みです");
+      setMigrationDismissed(true);
+      return;
+    }
+
+    setIsMigratingLocal(true);
+    try {
+      const res = await bulkCreateSongsAction(freshInputs);
+      if (res.error) {
+        showToast(`引き継ぎに失敗しました: ${res.error}`);
+        return;
+      }
+      const created = res.data ?? [];
+      setSongs((prev) => [...created, ...prev]);
+      setLocalSavedSongs([]);
+      setMigrationDismissed(true);
+      showToast(`${sourceLabel}から${created.length}曲をクラウドに引き継ぎました!`);
+    } finally {
+      setIsMigratingLocal(false);
     }
   };
 
@@ -585,28 +666,28 @@ export function SongList({
   }[] = [
     {
       id: "day",
-      label: "その日",
-      mobileLabel: "その日",
+      label: "Today",
+      mobileLabel: "Today",
       icon: CalendarDays,
     },
     {
       id: "library",
-      label: "ライブラリ",
-      mobileLabel: "すべて",
+      label: "Library",
+      mobileLabel: "Library",
       icon: Library,
       badge: songs.length,
     },
     {
       id: "favorites",
-      label: "お気に入り",
-      mobileLabel: "★推し",
+      label: "Best",
+      mobileLabel: "Best",
       icon: Star,
       badge: favoritesCount > 0 ? favoritesCount : undefined,
     },
     {
       id: "insights",
-      label: "インサイト",
-      mobileLabel: "振り返り",
+      label: "Recap",
+      mobileLabel: "Recap",
       icon: BarChart3,
     },
   ];
@@ -640,7 +721,7 @@ export function SongList({
               <h1 className="truncate text-sm font-bold tracking-tight text-white">
                 {readOnly
                   ? activeProfile.display_name || activeProfile.username
-                  : "新しく聞いた曲☆"}
+                  : "Sounday"}
               </h1>
               <div className="text-[10px] font-medium text-white/50">
                 {mode === "supabase" ? "Cloud Sync" : "Local Studio"}
@@ -726,7 +807,7 @@ export function SongList({
             className="liquid-pill flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-xs font-semibold text-white transition active:scale-95 cursor-pointer"
           >
             <Share2 className="h-3.5 w-3.5 text-rose-300" />
-            記録を共有する
+            シェアスタジオ
           </button>
 
           {!readOnly && isSupabaseReady && mode === "supabase" && (
@@ -764,7 +845,7 @@ export function SongList({
             <h1 className="whitespace-nowrap text-sm font-bold tracking-tight text-white">
               {readOnly
                 ? activeProfile.display_name || activeProfile.username
-                : "新しく聞いた曲☆"}
+                : "Sounday"}
             </h1>
           </Link>
 
@@ -808,6 +889,85 @@ export function SongList({
          ================================================================ */}
       <main className="mx-auto max-w-6xl px-3 pt-3.5 sm:px-5 lg:max-w-none lg:py-4 lg:pr-6 lg:pl-[268px]">
         <div className="mx-auto max-w-5xl">
+          {/* Cloud Migration / Initial Import Banner */}
+          {!readOnly &&
+            mode === "supabase" &&
+            !migrationDismissed &&
+            (localPendingSongs.length > 0 || songs.length === 0) && (
+              <div className="liquid-glass-strong mb-4 flex flex-col gap-3 rounded-3xl border border-rose-400/25 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-300">
+                    <CloudUpload className="h-4.5 w-4.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-white">
+                      {localPendingSongs.length > 0
+                        ? `ローカル保存の記録（${localPendingSongs.length}曲）が見つかりました`
+                        : "元の曲データをクラウドに引き継ぎますか？"}
+                    </p>
+                    <p className="mt-0.5 text-xs text-white/65">
+                      {localPendingSongs.length > 0
+                        ? "ジャケット写真・感想・タグを含めてそのままアカウントに引き継げます。"
+                        : "初期データ（20曲）または Excel ファイル（.xlsx）からワンクリックで取り込めます。"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 flex-wrap items-center gap-2 pl-12 sm:pl-0">
+                  {localPendingSongs.length > 0 ? (
+                    <button
+                      type="button"
+                      disabled={isMigratingLocal}
+                      onClick={() =>
+                        handleMigrateToCloud(localPendingSongs, "ローカル保存")
+                      }
+                      className="liquid-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition active:scale-95 disabled:opacity-60 cursor-pointer"
+                    >
+                      {isMigratingLocal ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <CloudUpload className="h-3.5 w-3.5" />
+                      )}
+                      {localPendingSongs.length}曲をクラウドに引き継ぐ
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={isMigratingLocal}
+                        onClick={() =>
+                          handleMigrateToCloud(SEED_SONGS, "初期データ")
+                        }
+                        className="liquid-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition active:scale-95 disabled:opacity-60 cursor-pointer"
+                      >
+                        {isMigratingLocal ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <CloudUpload className="h-3.5 w-3.5" />
+                        )}
+                        初期データ（{SEED_SONGS.length}曲）を取り込む
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isMigratingLocal}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-white/90 transition hover:text-white cursor-pointer"
+                      >
+                        Excelから取り込む
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setMigrationDismissed(true)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/50 transition hover:bg-white/10 hover:text-white cursor-pointer"
+                    aria-label="閉じる"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            )}
           {/* ------------------------------------------------------------
               VIEW 1: 「その日」 (Day Spotlight + Calendar)
              ------------------------------------------------------------ */}
@@ -1180,7 +1340,7 @@ export function SongList({
                             setActiveSection("day");
                           }}
                           className="group flex items-center gap-2 text-left cursor-pointer"
-                          title="この日を「その日」ビューで大きく表示"
+                          title="この日を Today ビューで大きく表示"
                         >
                           <h3 className="text-sm font-bold text-white/95 transition group-hover:text-rose-200 sm:text-base">
                             {formatJapaneseDate(date)}
