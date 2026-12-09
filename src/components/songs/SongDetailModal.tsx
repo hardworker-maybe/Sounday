@@ -52,9 +52,11 @@ export function SongDetailModal({
 
   useEffect(() => {
     if (!song) return;
-    setConfirmDelete(false);
-    setEnrichMessage(null);
-    setShowDeepMemo(Boolean(song.bpm || song.musical_key));
+    queueMicrotask(() => {
+      setConfirmDelete(false);
+      setEnrichMessage(null);
+      setShowDeepMemo(Boolean(song.bpm || song.musical_key));
+    });
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();

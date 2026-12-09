@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   BarChart3,
   CalendarDays,
@@ -91,6 +92,7 @@ export function SongList({
   readOnly = false,
   isSupabaseReady = false,
 }: SongListProps) {
+  const router = useRouter();
   const [songs, setSongs] = useState<SongLog[]>(
     initialSongs ?? (mode === "local" ? SEED_SONGS : [])
   );
@@ -142,19 +144,21 @@ export function SongList({
   // Load from localStorage in local mode
   useEffect(() => {
     if (mode !== "local" || readOnly) return;
-    try {
-      const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as SongLog[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setSongs(parsed);
+    queueMicrotask(() => {
+      try {
+        const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as SongLog[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setSongs(parsed);
+          }
         }
+      } catch {
+        // Ignore corrupt storage
+      } finally {
+        setHydrated(true);
       }
-    } catch {
-      // Ignore corrupt storage
-    } finally {
-      setHydrated(true);
-    }
+    });
   }, [mode, readOnly]);
 
   // Persist to localStorage in local mode
@@ -171,8 +175,10 @@ export function SongList({
   useEffect(() => {
     if (!selectedSong) return;
     const latest = songs.find((s) => s.id === selectedSong.id);
-    if (latest) {
-      setSelectedSong(latest);
+    if (latest && latest !== selectedSong) {
+      queueMicrotask(() => {
+        setSelectedSong(latest);
+      });
     }
   }, [songs, selectedSong]);
 
@@ -231,7 +237,10 @@ export function SongList({
       availableMonths.length > 0 &&
       !availableMonths.includes(selectedMonth)
     ) {
-      setSelectedMonth(availableMonths[0]);
+      const nextMonth = availableMonths[0];
+      queueMicrotask(() => {
+        setSelectedMonth(nextMonth);
+      });
     }
   }, [availableMonths, selectedMonth]);
 
@@ -563,7 +572,8 @@ export function SongList({
     const supabase = createClient();
     if (!supabase) return;
     await supabase.auth.signOut();
-    window.location.href = "/login";
+    router.push("/login");
+    router.refresh();
   };
 
   const navItems: {

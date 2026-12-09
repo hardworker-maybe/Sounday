@@ -43,8 +43,10 @@ export function LiquidCalendarModal({
     const y = Number(base.slice(0, 4));
     const m = Number(base.slice(5, 7));
     if (y && m) {
-      setViewYear(y);
-      setViewMonth(m - 1);
+      queueMicrotask(() => {
+        setViewYear(y);
+        setViewMonth(m - 1);
+      });
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {

@@ -97,7 +97,9 @@ export function RecommendationsSection({
   );
 
   useEffect(() => {
-    fetchRecommendations(seed);
+    queueMicrotask(() => {
+      void fetchRecommendations(seed);
+    });
   }, [seed, fetchRecommendations]);
 
   // Cleanup audio on unmount

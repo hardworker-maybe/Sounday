@@ -30,17 +30,19 @@ export function ShareSongCard({ songId, initialSong }: ShareSongCardProps) {
 
   // Also check localStorage so locally enriched/added songs render with full metadata
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as SongLog[];
-      const match = parsed.find((s) => s.id === songId);
-      if (match) {
-        setSong(match);
+    queueMicrotask(() => {
+      try {
+        const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as SongLog[];
+        const match = parsed.find((s) => s.id === songId);
+        if (match) {
+          setSong(match);
+        }
+      } catch {
+        // Ignore storage error
       }
-    } catch {
-      // Ignore storage error
-    }
+    });
   }, [songId]);
 
   if (!song) {

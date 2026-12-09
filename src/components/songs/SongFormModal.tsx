@@ -78,41 +78,43 @@ export function SongFormModal({
   useEffect(() => {
     if (!isOpen) return;
 
-    if (editingSong) {
-      skipNextSearchRef.current = true;
-      setTitle(editingSong.title);
-      setArtist(editingSong.artist ?? "");
-      setListenedDate(editingSong.listened_date);
-      setArtworkUrl(editingSong.artwork_url ?? "");
-      setPreviewUrl(editingSong.preview_url ?? "");
-      setExternalUrl(editingSong.external_url ?? "");
-      setRating(editingSong.rating ?? null);
-      setTags(editingSong.tags ?? []);
-      setMemo(editingSong.memo ?? "");
-      setBpm(editingSong.bpm ? String(editingSong.bpm) : "");
-      setMusicalKey(editingSong.musical_key ?? "");
-      setIsPublic(editingSong.is_public);
-      setShowAdvanced(Boolean(editingSong.bpm || editingSong.musical_key));
-    } else {
-      skipNextSearchRef.current = false;
-      setTitle("");
-      setArtist("");
-      setListenedDate(defaultDate || getTodayIso());
-      setArtworkUrl("");
-      setPreviewUrl("");
-      setExternalUrl("");
-      setRating(null);
-      setTags([]);
-      setMemo("");
-      setBpm("");
-      setMusicalKey("");
-      setIsPublic(true);
-      setShowAdvanced(false);
-    }
-    setTagInput("");
-    setSuggestions([]);
-    setShowSuggestions(false);
-    setError(null);
+    queueMicrotask(() => {
+      if (editingSong) {
+        skipNextSearchRef.current = true;
+        setTitle(editingSong.title);
+        setArtist(editingSong.artist ?? "");
+        setListenedDate(editingSong.listened_date);
+        setArtworkUrl(editingSong.artwork_url ?? "");
+        setPreviewUrl(editingSong.preview_url ?? "");
+        setExternalUrl(editingSong.external_url ?? "");
+        setRating(editingSong.rating ?? null);
+        setTags(editingSong.tags ?? []);
+        setMemo(editingSong.memo ?? "");
+        setBpm(editingSong.bpm ? String(editingSong.bpm) : "");
+        setMusicalKey(editingSong.musical_key ?? "");
+        setIsPublic(editingSong.is_public);
+        setShowAdvanced(Boolean(editingSong.bpm || editingSong.musical_key));
+      } else {
+        skipNextSearchRef.current = false;
+        setTitle("");
+        setArtist("");
+        setListenedDate(defaultDate || getTodayIso());
+        setArtworkUrl("");
+        setPreviewUrl("");
+        setExternalUrl("");
+        setRating(null);
+        setTags([]);
+        setMemo("");
+        setBpm("");
+        setMusicalKey("");
+        setIsPublic(true);
+        setShowAdvanced(false);
+      }
+      setTagInput("");
+      setSuggestions([]);
+      setShowSuggestions(false);
+      setError(null);
+    });
   }, [isOpen, editingSong, defaultDate]);
 
   useEffect(() => {
@@ -133,8 +135,10 @@ export function SongFormModal({
       return;
     }
     if (trimmed.length < 2) {
-      setSuggestions([]);
-      setShowSuggestions(false);
+      queueMicrotask(() => {
+        setSuggestions([]);
+        setShowSuggestions(false);
+      });
       return;
     }
 

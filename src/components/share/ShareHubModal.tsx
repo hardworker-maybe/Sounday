@@ -60,21 +60,13 @@ export function ShareHubModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    if (datesGrouped.length > 0 && !selectedDate) {
-      setSelectedDate(datesGrouped[0][0]);
-    } else if (
-      datesGrouped.length > 0 &&
-      !datesGrouped.some(([d]) => d === selectedDate)
-    ) {
-      setSelectedDate(datesGrouped[0][0]);
-    }
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, datesGrouped, selectedDate, onClose]);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 

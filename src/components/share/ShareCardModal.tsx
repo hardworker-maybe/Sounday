@@ -51,7 +51,21 @@ export function ShareCardModal({
   const [showWaveform, setShowWaveform] = useState(true);
 
   const [isRendering, setIsRendering] = useState(false);
-  const [canNativeShareFile, setCanNativeShareFile] = useState(false);
+  const canNativeShareFile = useMemo(() => {
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function" &&
+      typeof navigator.canShare === "function"
+    ) {
+      try {
+        const testFile = new File(["test"], "card.png", { type: "image/png" });
+        return navigator.canShare({ files: [testFile] });
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }, []);
   const [copiedState, setCopiedState] = useState<
     null | "image" | "text" | "url"
   >(null);
@@ -66,24 +80,11 @@ export function ShareCardModal({
   useEffect(() => {
     if (!payload) return;
     const withArt = payload.songs.find((s) => Boolean(s.artwork_url));
-    setFeaturedSongId(withArt?.id ?? payload.songs[0]?.id ?? null);
+    const nextId = withArt?.id ?? payload.songs[0]?.id ?? null;
+    queueMicrotask(() => {
+      setFeaturedSongId(nextId);
+    });
   }, [payload]);
-
-  // Detect Web Share API file sharing support (iOS Safari / Android Chrome)
-  useEffect(() => {
-    if (
-      typeof navigator !== "undefined" &&
-      typeof navigator.share === "function" &&
-      typeof navigator.canShare === "function"
-    ) {
-      try {
-        const testFile = new File(["test"], "card.png", { type: "image/png" });
-        setCanNativeShareFile(navigator.canShare({ files: [testFile] }));
-      } catch {
-        setCanNativeShareFile(false);
-      }
-    }
-  }, []);
 
   // Esc key closes modal
   useEffect(() => {

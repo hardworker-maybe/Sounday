@@ -36,17 +36,21 @@ export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
   const [cardPayload, setCardPayload] = useState<ShareCardPayload | null>(null);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as SongLog[];
-      const matching = parsed.filter((s) => s.listened_date === date && s.is_public);
-      if (matching.length > 0) {
-        setSongs(matching);
+    queueMicrotask(() => {
+      try {
+        const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as SongLog[];
+        const matching = parsed.filter(
+          (s) => s.listened_date === date && s.is_public
+        );
+        if (matching.length > 0) {
+          setSongs(matching);
+        }
+      } catch {
+        // Ignore localStorage error
       }
-    } catch {
-      // Ignore localStorage error
-    }
+    });
   }, [date]);
 
   const formattedDate = formatJapaneseFullDate(date);
