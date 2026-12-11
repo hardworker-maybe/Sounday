@@ -784,7 +784,7 @@ export function FriendsView({
               SUB-TAB 1: FEED
              ============================================================== */}
           {subTab === "feed" && (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {/* < Date Pill > Navigator */}
               <div className="flex w-full items-center justify-between gap-1.5 sm:w-auto sm:justify-start sm:gap-2">
                 <button
@@ -870,7 +870,7 @@ export function FriendsView({
                   )}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
                   {groupedFeedSongs.map((group) => {
                     const song = group.primary;
                     const isPlaying =
@@ -903,7 +903,7 @@ export function FriendsView({
                     return (
                       <article
                         key={song.id}
-                        className={`liquid-glass flex flex-col gap-3 rounded-[24px] p-3.5 transition hover:bg-white/[0.11] ${
+                        className={`liquid-glass flex flex-col gap-2 rounded-[20px] p-2.5 transition hover:bg-white/[0.11] ${
                           isSameDayTrackSync
                             ? "ring-1 ring-rose-400/45"
                             : isTrackSyncedWithMe
@@ -911,62 +911,8 @@ export function FriendsView({
                               : ""
                         }`}
                       >
-                        {/* Author(s) + Sync Indicator + Rating */}
-                        <div className="flex items-center justify-between gap-2">
-                          <Link
-                            href={`/u/${song.author.username}`}
-                            className="group flex min-w-0 items-center gap-2"
-                          >
-                            <div
-                              className={`flex shrink-0 items-center ${
-                                isMultiAuthor ? "-space-x-2" : ""
-                              }`}
-                            >
-                              {displayProfiles.slice(0, 3).map((prof) => (
-                                <ProfileAvatar
-                                  key={prof.id}
-                                  profile={prof}
-                                  className={`h-6 w-6 text-[10px] ${
-                                    isMultiAuthor ? "ring-2 ring-black/40" : ""
-                                  }`}
-                                />
-                              ))}
-                            </div>
-                            <span className="truncate text-xs font-bold text-white group-hover:text-rose-200">
-                              {displayNames}
-                            </span>
-                          </Link>
-
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            {isSameDayTrackSync ? (
-                              <span
-                                title={t("friends.syncSameDayTitle")}
-                                className="inline-flex items-center text-rose-300"
-                              >
-                                <Sparkles className="h-3.5 w-3.5" />
-                              </span>
-                            ) : syncInfo?.type === "song" ? (
-                              <span
-                                title={t("friends.syncDiffDayTitle", {
-                                  date: formatShortSlashDate(syncInfo.myDate),
-                                })}
-                                className="rounded-full bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-200/90 tabular-nums"
-                              >
-                                {formatShortSlashDate(syncInfo.myDate)}
-                              </span>
-                            ) : null}
-
-                            {song.rating && (
-                              <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-200">
-                                <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
-                                {song.rating}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
                         {/* Track row */}
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2.5">
                           <button
                             type="button"
                             onClick={() =>
@@ -975,7 +921,7 @@ export function FriendsView({
                             aria-label={
                               isPlaying ? t("common.pause") : t("common.preview")
                             }
-                            className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/15 cursor-pointer"
+                            className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-white/10 ring-1 ring-white/15 cursor-pointer"
                           >
                             {song.artwork_url ? (
                               <img
@@ -985,7 +931,7 @@ export function FriendsView({
                               />
                             ) : (
                               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-500/35 to-violet-600/35">
-                                <Disc3 className="h-6 w-6 text-white/75" />
+                                <Disc3 className="h-5 w-5 text-white/75" />
                               </div>
                             )}
                             <span
@@ -997,20 +943,28 @@ export function FriendsView({
                               }`}
                             >
                               {isResolving ? (
-                                <Loader2 className="h-4 w-4 animate-spin text-white" />
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
                               ) : isPlaying ? (
-                                <Pause className="h-4 w-4 fill-white text-white" />
+                                <Pause className="h-3.5 w-3.5 fill-white text-white" />
                               ) : (
-                                <Play className="h-4 w-4 translate-x-0.5 fill-white text-white" />
+                                <Play className="h-3.5 w-3.5 translate-x-0.5 fill-white text-white" />
                               )}
                             </span>
                           </button>
 
                           <div className="min-w-0 flex-1">
-                            <h3 className="truncate text-sm font-bold text-white">
-                              {song.title}
-                            </h3>
-                            <p className="flex items-center gap-1 truncate text-xs text-white/60">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <h3 className="truncate text-[13px] leading-snug font-bold text-white">
+                                {song.title}
+                              </h3>
+                              {song.rating && (
+                                <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-amber-200 tabular-nums">
+                                  <Star className="h-2.5 w-2.5 fill-amber-300 text-amber-300" />
+                                  {song.rating}
+                                </span>
+                              )}
+                            </div>
+                            <p className="flex items-center gap-1 truncate text-[11px] leading-snug text-white/60">
                               <span className="truncate">
                                 {song.artist || "—"}
                               </span>
@@ -1019,46 +973,94 @@ export function FriendsView({
                                   title={t("friends.syncSameDayArtistTitle")}
                                   className="inline-flex shrink-0 text-rose-300"
                                 >
-                                  <Sparkles className="h-3 w-3" />
+                                  <Sparkles className="h-2.5 w-2.5" />
                                 </span>
                               )}
                             </p>
                             {song.memo && (
-                              <p className="mt-1 truncate text-[11px] text-white/70">
+                              <p className="mt-0.5 truncate text-[11px] leading-snug text-white/70">
                                 {song.memo}
                               </p>
                             )}
                           </div>
                         </div>
 
-                        {/* Single Reaction + Quick Add */}
-                        <div className="flex items-center justify-between gap-2 pt-0.5">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleReaction(song.id, "🎧")}
-                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition active:scale-95 cursor-pointer ${
-                              listenedByMe
-                                ? "bg-rose-500/30 text-rose-100 ring-1 ring-rose-400/50"
-                                : "bg-white/[0.08] text-white/75 hover:bg-white/15"
-                            }`}
-                          >
-                            <Headphones className="h-3.5 w-3.5" />
-                            <span>{t("friends.reactionListened")}</span>
-                            {listenedCount > 0 && (
-                              <span className="tabular-nums">
-                                {listenedCount}
+                        {/* Compact Footer: Author + Sync + Actions */}
+                        <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <Link
+                              href={`/u/${song.author.username}`}
+                              className="group flex min-w-0 items-center gap-1.5"
+                            >
+                              <div
+                                className={`flex shrink-0 items-center ${
+                                  isMultiAuthor ? "-space-x-1.5" : ""
+                                }`}
+                              >
+                                {displayProfiles.slice(0, 3).map((prof) => (
+                                  <ProfileAvatar
+                                    key={prof.id}
+                                    profile={prof}
+                                    className={`h-5 w-5 text-[9px] ${
+                                      isMultiAuthor
+                                        ? "ring-2 ring-black/40"
+                                        : ""
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                              <span className="truncate text-[11px] font-semibold text-white/80 group-hover:text-rose-200">
+                                {displayNames}
                               </span>
-                            )}
-                          </button>
+                            </Link>
 
-                          <button
-                            type="button"
-                            onClick={() => handleAddToMyLog(song, authorName)}
-                            className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-white/90 transition hover:bg-white/20 active:scale-95 cursor-pointer"
-                          >
-                            <Plus className="h-3 w-3" />
-                            {t("friends.logButton")}
-                          </button>
+                            {isSameDayTrackSync ? (
+                              <span
+                                title={t("friends.syncSameDayTitle")}
+                                className="inline-flex shrink-0 items-center text-rose-300"
+                              >
+                                <Sparkles className="h-3 w-3" />
+                              </span>
+                            ) : syncInfo?.type === "song" ? (
+                              <span
+                                title={t("friends.syncDiffDayTitle", {
+                                  date: formatShortSlashDate(syncInfo.myDate),
+                                })}
+                                className="shrink-0 rounded-full bg-rose-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-rose-200/90 tabular-nums"
+                              >
+                                {formatShortSlashDate(syncInfo.myDate)}
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleReaction(song.id, "🎧")}
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition active:scale-95 cursor-pointer ${
+                                listenedByMe
+                                  ? "bg-rose-500/30 text-rose-100 ring-1 ring-rose-400/50"
+                                  : "bg-white/[0.08] text-white/75 hover:bg-white/15"
+                              }`}
+                            >
+                              <Headphones className="h-3 w-3" />
+                              <span>{t("friends.reactionListened")}</span>
+                              {listenedCount > 0 && (
+                                <span className="tabular-nums">
+                                  {listenedCount}
+                                </span>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleAddToMyLog(song, authorName)}
+                              className="inline-flex items-center gap-0.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold text-white/90 transition hover:bg-white/20 active:scale-95 cursor-pointer"
+                            >
+                              <Plus className="h-3 w-3" />
+                              {t("friends.logButton")}
+                            </button>
+                          </div>
                         </div>
                       </article>
                     );
