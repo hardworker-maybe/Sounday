@@ -459,6 +459,25 @@ function truncateText(
   return `${result}…`;
 }
 
+function fitFontSize(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxSize: number,
+  minSize: number,
+  weight: string,
+  fontFamily: string
+): number {
+  let size = maxSize;
+  while (size > minSize) {
+    ctx.font = `${weight} ${size}px ${fontFamily}`;
+    if (ctx.measureText(text).width <= maxWidth) break;
+    size -= 1;
+  }
+  ctx.font = `${weight} ${size}px ${fontFamily}`;
+  return size;
+}
+
 function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -2574,13 +2593,16 @@ export async function renderShareCardToCanvas(
       }
       ctx.restore();
 
-      ctx.fillStyle = textPrimary;
-      ctx.font = `800 38px ${fontSans}`;
-      ctx.fillText(payload.title, pad, artY + artSize + 44);
+      const leftMaxW = artSize;
 
+      ctx.fillStyle = textPrimary;
+      fitFontSize(ctx, payload.title, leftMaxW, 38, 18, "800", fontSans);
+      ctx.fillText(truncateText(ctx, payload.title, leftMaxW), pad, artY + artSize + 44);
+
+      const tracksLabel = `${songs.length} TRACKS DISCOVERED`;
       ctx.fillStyle = accentText;
-      ctx.font = `700 20px ${FONT_MONO}`;
-      ctx.fillText(`${songs.length} TRACKS DISCOVERED`, pad, artY + artSize + 84);
+      fitFontSize(ctx, tracksLabel, leftMaxW, 20, 14, "700", FONT_MONO);
+      ctx.fillText(truncateText(ctx, tracksLabel, leftMaxW), pad, artY + artSize + 84);
 
       if (opts.showWaveform) {
         drawWaveformBars(ctx, pad, artY + artSize + 104, artSize, 26, payload.title, palette, isLight);
@@ -2647,7 +2669,7 @@ export async function renderShareCardToCanvas(
       ctx.fillText(`FEATURED · ${songs.length} TRACKS`, infoX, y + 54);
 
       ctx.fillStyle = textPrimary;
-      ctx.font = `800 ${isStory ? 50 : 42}px ${fontSans}`;
+      fitFontSize(ctx, payload.title, infoW, isStory ? 50 : 42, 24, "800", fontSans);
       ctx.fillText(truncateText(ctx, payload.title, infoW), infoX, y + (isStory ? 116 : 102));
 
       if (featuredSong) {
@@ -2757,10 +2779,16 @@ export async function renderShareCardToCanvas(
     ];
 
     if (isWide) {
+      const cell = 128;
+      const gap = 12;
+      const gx = W - pad - (cell * 3 + gap * 2);
+      const gy = 126;
+      const leftMaxW = gx - pad - 32;
+
       ctx.textAlign = "left";
       ctx.fillStyle = textPrimary;
-      ctx.font = `800 58px ${fontSans}`;
-      ctx.fillText(payload.title, pad, 174);
+      fitFontSize(ctx, payload.title, leftMaxW, 58, 28, "800", fontSans);
+      ctx.fillText(truncateText(ctx, payload.title, leftMaxW), pad, 174);
 
       ctx.fillStyle = accentText;
       ctx.font = `700 20px ${FONT_MONO}`;
@@ -2787,10 +2815,6 @@ export async function renderShareCardToCanvas(
         drawWaveformBars(ctx, pad, 434, 480, 44, payload.title, palette, isLight);
       }
 
-      const cell = 128;
-      const gap = 12;
-      const gx = W - pad - (cell * 3 + gap * 2);
-      const gy = 126;
       for (let i = 0; i < 9; i++) {
         const col = i % 3;
         const row = Math.floor(i / 3);
@@ -2811,8 +2835,8 @@ export async function renderShareCardToCanvas(
 
       ctx.textAlign = "left";
       ctx.fillStyle = textPrimary;
-      ctx.font = `800 ${isStory ? 76 : 66}px ${fontSans}`;
-      ctx.fillText(payload.title, pad, y);
+      fitFontSize(ctx, payload.title, maxW, isStory ? 76 : 66, 36, "800", fontSans);
+      ctx.fillText(truncateText(ctx, payload.title, maxW), pad, y);
       y += isStory ? 66 : 54;
 
       // 3 Stat Glass Cards

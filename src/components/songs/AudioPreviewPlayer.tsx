@@ -4,10 +4,22 @@ import { useEffect, useRef, useState } from "react";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 
+export interface ControlledAudioPreview {
+  isPlaying: boolean;
+  currentTime: number;
+  duration: number;
+  isMuted: boolean;
+  error: string | null;
+  onTogglePlay: () => void;
+  onSeek: (nextTime: number) => void;
+  onToggleMute: () => void;
+}
+
 interface AudioPreviewPlayerProps {
   previewUrl: string;
   title?: string;
   compact?: boolean;
+  controlled?: ControlledAudioPreview;
 }
 
 function formatSeconds(sec: number): string {
@@ -21,35 +33,39 @@ export function AudioPreviewPlayer({
   previewUrl,
   title,
   compact = false,
+  controlled,
 }: AudioPreviewPlayerProps) {
   const { t } = useI18n();
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(30);
-  const [isMuted, setIsMuted] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [localIsPlaying, setLocalIsPlaying] = useState(false);
+  const [localCurrentTime, setLocalCurrentTime] = useState(0);
+  const [localDuration, setLocalDuration] = useState(30);
+  const [localIsMuted, setLocalIsMuted] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const isControlled = Boolean(controlled);
 
   useEffect(() => {
+    if (isControlled) return;
     const audio = audioRef.current;
     if (!audio) return;
 
     audio.pause();
     audio.currentTime = 0;
 
-    const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
+    const handleTimeUpdate = () => setLocalCurrentTime(audio.currentTime);
     const handleLoadedMetadata = () => {
       if (Number.isFinite(audio.duration) && audio.duration > 0) {
-        setDuration(audio.duration);
+        setLocalDuration(audio.duration);
       }
     };
     const handleEnded = () => {
-      setIsPlaying(false);
-      setCurrentTime(0);
+      setLocalIsPlaying(false);
+      setLocalCurrentTime(0);
     };
     const handleError = () => {
-      setIsPlaying(false);
-      setError(t("player.loadError"));
+      setLocalIsPlaying(false);
+      setLocalError(t("player.loadError"));
     };
 
     audio.addEventListener("timeupdate", handleTimeUpdate);
@@ -64,40 +80,58 @@ export function AudioPreviewPlayer({
       audio.removeEventListener("ended", handleEnded);
       audio.removeEventListener("error", handleError);
     };
-  }, [previewUrl, t]);
+  }, [previewUrl, t, isControlled]);
+
+  const isPlaying = controlled ? controlled.isPlaying : localIsPlaying;
+  const currentTime = controlled ? controlled.currentTime : localCurrentTime;
+  const duration = controlled ? controlled.duration : localDuration;
+  const isMuted = controlled ? controlled.isMuted : localIsMuted;
+  const error = controlled ? controlled.error : localError;
 
   const togglePlay = async () => {
+    if (controlled) {
+      controlled.onTogglePlay();
+      return;
+    }
     const audio = audioRef.current;
     if (!audio) return;
-    setError(null);
+    setLocalError(null);
 
-    if (isPlaying) {
+    if (localIsPlaying) {
       audio.pause();
-      setIsPlaying(false);
+      setLocalIsPlaying(false);
     } else {
       try {
         await audio.play();
-        setIsPlaying(true);
+        setLocalIsPlaying(true);
       } catch {
-        setError(t("player.playError"));
-        setIsPlaying(false);
+        setLocalError(t("player.playError"));
+        setLocalIsPlaying(false);
       }
     }
   };
 
   const toggleMute = () => {
+    if (controlled) {
+      controlled.onToggleMute();
+      return;
+    }
     const audio = audioRef.current;
     if (!audio) return;
-    audio.muted = !isMuted;
-    setIsMuted(!isMuted);
+    audio.muted = !localIsMuted;
+    setLocalIsMuted(!localIsMuted);
   };
 
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextTime = Number(e.target.value);
+    if (controlled) {
+      controlled.onSeek(nextTime);
+      return;
+    }
     const audio = audioRef.current;
     if (!audio) return;
-    const nextTime = Number(e.target.value);
     audio.currentTime = nextTime;
-    setCurrentTime(nextTime);
+    setLocalCurrentTime(nextTime);
   };
 
   const progress = duration > 0 ? Math.min((currentTime / duration) * 100, 100) : 0;
@@ -108,7 +142,9 @@ export function AudioPreviewPlayer({
         compact ? "px-3 py-2.5" : "p-3.5 sm:p-4"
       }`}
     >
-      <audio ref={audioRef} src={previewUrl} preload="metadata" />
+      {!isControlled && (
+        <audio ref={audioRef} src={previewUrl} preload="metadata" />
+      )}
 
       <div className="flex items-center gap-2.5 sm:gap-3">
         <button
