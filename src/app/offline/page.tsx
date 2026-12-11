@@ -1,8 +1,11 @@
 "use client";
 
 import { Disc3, RefreshCw, WifiOff } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 export default function OfflinePage() {
+  const { t } = useI18n();
+
   return (
     <main className="flex min-h-screen flex-col items-center justify-center px-6 py-12 text-center">
       <div className="liquid-sheet max-w-sm rounded-[32px] p-8">
@@ -16,10 +19,10 @@ export default function OfflinePage() {
         </div>
 
         <h1 className="mt-2 text-xl font-bold tracking-tight text-white">
-          オフラインです
+          {t("offline.title")}
         </h1>
         <p className="mt-2.5 text-sm leading-relaxed text-white/65">
-          インターネット接続が見つかりませんでした。電波の良い場所で再読み込みしてください。
+          {t("offline.description")}
         </p>
 
         <button
@@ -28,7 +31,7 @@ export default function OfflinePage() {
           className="liquid-cta mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-white cursor-pointer"
         >
           <RefreshCw className="h-4 w-4" />
-          再読み込みする
+          {t("offline.reload")}
         </button>
       </div>
     </main>

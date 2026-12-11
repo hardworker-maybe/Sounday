@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Download, Share, X } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -28,6 +29,7 @@ function isIosSafari(): boolean {
 }
 
 export function PwaSupport() {
+  const { t } = useI18n();
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [showIosTip, setShowIosTip] = useState(false);
@@ -120,10 +122,10 @@ export function PwaSupport() {
               </span>
               <div className="min-w-0">
                 <p className="truncate font-semibold text-white">
-                  ホーム画面に追加
+                  {t("pwa.addToHomeTitle")}
                 </p>
                 <p className="truncate text-[11px] text-white/65">
-                  アプリのように全画面で使えます
+                  {t("pwa.addToHomeSubtitle")}
                 </p>
               </div>
             </div>
@@ -133,12 +135,12 @@ export function PwaSupport() {
                 onClick={handleInstallClick}
                 className="liquid-cta rounded-full px-3 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
               >
-                追加
+                {t("pwa.installButton")}
               </button>
               <button
                 type="button"
                 onClick={handleDismiss}
-                aria-label="閉じる"
+                aria-label={t("common.close")}
                 className="flex h-7 w-7 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
@@ -153,17 +155,17 @@ export function PwaSupport() {
               </span>
               <div className="min-w-0">
                 <p className="truncate font-semibold text-white">
-                  アプリとして使う
+                  {t("pwa.iosTitle")}
                 </p>
                 <p className="text-[11px] leading-snug text-white/70">
-                  下の共有ボタン →「ホーム画面に追加」をタップ
+                  {t("pwa.iosInstruction")}
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={handleDismiss}
-              aria-label="閉じる"
+              aria-label={t("common.close")}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />

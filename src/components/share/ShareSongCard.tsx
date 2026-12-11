@@ -15,6 +15,8 @@ import type { SongLog } from "@/types/song";
 import { AudioPreviewPlayer } from "@/components/songs/AudioPreviewPlayer";
 import { ShareButton } from "@/components/share/ShareButton";
 import { ShareCardModal } from "@/components/share/ShareCardModal";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { getItunesCountryForLocale } from "@/lib/i18n/config";
 import type { ShareCardPayload } from "@/lib/shareCardCanvas";
 
 const LOCAL_STORAGE_KEY = "music-log-app:songs:v1";
@@ -25,6 +27,7 @@ interface ShareSongCardProps {
 }
 
 export function ShareSongCard({ songId, initialSong }: ShareSongCardProps) {
+  const { locale, t } = useI18n();
   const [song, setSong] = useState<SongLog | null>(initialSong);
   const [cardPayload, setCardPayload] = useState<ShareCardPayload | null>(null);
 
@@ -50,17 +53,17 @@ export function ShareSongCard({ songId, initialSong }: ShareSongCardProps) {
       <div className="flex min-h-screen flex-col items-center justify-center px-4 text-center">
         <Disc3 className="h-14 w-14 text-zinc-600" />
         <h1 className="mt-4 text-xl font-bold text-white">
-          曲が見つかりませんでした
+          {t("share.songNotFoundTitle")}
         </h1>
         <p className="mt-2 text-sm text-zinc-400">
-          この記録は削除されたか、非公開に設定されています。
+          {t("share.songNotFoundDesc")}
         </p>
         <Link
           href="/"
           className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-white/10 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
         >
           <ArrowLeft className="h-4 w-4" />
-          トップへ戻る
+          {t("share.backToTop")}
         </Link>
       </div>
     );
@@ -69,8 +72,10 @@ export function ShareSongCard({ songId, initialSong }: ShareSongCardProps) {
   const queryTerm = encodeURIComponent(
     song.artist ? `${song.title} ${song.artist}` : song.title
   );
+  const appleMusicCountry = getItunesCountryForLocale(locale).toLowerCase();
   const appleMusicUrl =
-    song.external_url || `https://music.apple.com/jp/search?term=${queryTerm}`;
+    song.external_url ||
+    `https://music.apple.com/${appleMusicCountry}/search?term=${queryTerm}`;
   const youtubeUrl = `https://www.youtube.com/results?search_query=${queryTerm}`;
   const spotifyUrl = `https://open.spotify.com/search/${queryTerm}`;
 
@@ -113,12 +118,12 @@ export function ShareSongCard({ songId, initialSong }: ShareSongCardProps) {
               className="liquid-cta inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold cursor-pointer sm:flex-none sm:py-2"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              共有カード生成
+              {t("detail.generateShareCard")}
             </button>
             <ShareButton
               path={`/share/${song.id}`}
-              label="URLコピー"
-              shareText={`Sounday 「${song.title}」${
+              label={t("share.copyUrlShort")}
+              shareText={`Sounday "${song.title}"${
                 song.artist ? ` - ${song.artist}` : ""
               }`}
               showXShare={true}
@@ -147,14 +152,14 @@ export function ShareSongCard({ songId, initialSong }: ShareSongCardProps) {
             <div className="mt-5 min-w-0 flex-1 sm:mt-0">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-zinc-200">
                 <Calendar className="h-3.5 w-3.5 text-rose-400" />
-                {song.listened_date} に発見
+                {t("share.discoveredOn", { date: song.listened_date })}
               </div>
 
               <h1 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl">
                 {song.title}
               </h1>
               <p className="mt-1 text-base text-zinc-300">
-                {song.artist || "アーティスト未設定"}
+                {song.artist || t("common.artistUnset")}
               </p>
 
               {/* Star rating */}

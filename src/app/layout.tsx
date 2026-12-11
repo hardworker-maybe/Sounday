@@ -11,8 +11,12 @@ import {
   Yomogi,
   Zen_Maru_Gothic,
 } from "next/font/google";
+import { I18nProvider } from "@/components/i18n/I18nProvider";
 import { PwaSupport } from "@/components/pwa/PwaSupport";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import { LOCALE_META } from "@/lib/i18n/config";
+import { LOCALE_GOOGLE_FONTS_URL } from "@/lib/i18n/localeFonts";
+import { getServerI18n } from "@/lib/i18n/server";
 import { buildThemeInitScript } from "@/lib/themes";
 import "./globals.css";
 
@@ -107,43 +111,48 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export const metadata: Metadata = {
-  metadataBase: getMetadataBase(),
-  applicationName: "Sounday",
-  title: "Sounday | 毎日の音楽ログ",
-  description:
-    "日々の「新しく聴いた曲」をジャケット写真・30秒試聴・感想メモ付きで記録・共有できる音楽ログアプリ",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "Sounday",
-  },
-  formatDetection: {
-    telephone: false,
-  },
-  icons: {
-    icon: [
-      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
-    ],
-    apple: [
-      {
-        url: "/icons/apple-touch-icon.png",
-        sizes: "180x180",
-        type: "image/png",
-      },
-    ],
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return {
+    metadataBase: getMetadataBase(),
+    applicationName: "Sounday",
+    title: t("meta.title"),
+    description: t("meta.description"),
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "black-translucent",
+      title: "Sounday",
+    },
+    formatDetection: {
+      telephone: false,
+    },
+    icons: {
+      icon: [
+        { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+        { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+      ],
+      apple: [
+        {
+          url: "/icons/apple-touch-icon.png",
+          sizes: "180x180",
+          type: "image/png",
+        },
+      ],
+    },
+  };
+}
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const { locale, messages } = await getServerI18n();
+  const localeFontsUrl = LOCALE_GOOGLE_FONTS_URL[locale];
+
   return (
     <html
-      lang="ja"
+      lang={LOCALE_META[locale].htmlLang}
       data-theme="midnight"
       data-theme-mode="dark"
       data-font="gothic"
@@ -154,12 +163,29 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{ __html: buildThemeInitScript() }}
         />
+        {localeFontsUrl && (
+          <>
+            <link rel="preconnect" href="https://fonts.googleapis.com" />
+            <link
+              rel="preconnect"
+              href="https://fonts.gstatic.com"
+              crossOrigin="anonymous"
+            />
+            <link
+              id="sounday-locale-fonts"
+              rel="stylesheet"
+              href={localeFontsUrl}
+            />
+          </>
+        )}
       </head>
       <body className="min-h-screen antialiased selection:bg-rose-500/30 selection:text-rose-200">
-        <ThemeProvider>
-          <PwaSupport />
-          {children}
-        </ThemeProvider>
+        <I18nProvider initialLocale={locale} initialMessages={messages}>
+          <ThemeProvider>
+            <PwaSupport />
+            {children}
+          </ThemeProvider>
+        </I18nProvider>
       </body>
     </html>
   );

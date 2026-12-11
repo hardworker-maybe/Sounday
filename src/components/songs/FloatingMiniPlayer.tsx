@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import type { SongLog } from "@/types/song";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface FloatingMiniPlayerProps {
   song: SongLog | null;
@@ -36,6 +37,7 @@ export function FloatingMiniPlayer({
   onClose,
   onPlayingStateChange,
 }: FloatingMiniPlayerProps) {
+  const { t } = useI18n();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [progress, setProgress] = useState(0);
 
@@ -141,7 +143,7 @@ export function FloatingMiniPlayer({
                 {song.title}
               </div>
               <div className="truncate text-[11px] text-white/65">
-                {song.artist || "30秒プレビュー"}
+                {song.artist || t("player.preview30sLabel")}
               </div>
             </div>
           </button>
@@ -152,7 +154,7 @@ export function FloatingMiniPlayer({
               type="button"
               onClick={onPrev}
               disabled={!hasPrev}
-              aria-label="前の曲"
+              aria-label={t("player.prevTrackAria")}
               className="hidden h-8 w-8 items-center justify-center rounded-full text-white/80 transition hover:bg-white/12 hover:text-white disabled:opacity-30 cursor-pointer sm:flex"
             >
               <SkipBack className="h-4 w-4 fill-current" />
@@ -161,7 +163,7 @@ export function FloatingMiniPlayer({
             <button
               type="button"
               onClick={onTogglePlay}
-              aria-label={isPlaying ? "一時停止" : "再生"}
+              aria-label={isPlaying ? t("common.pause") : t("common.play")}
               className="liquid-pill-active flex h-9 w-9 items-center justify-center rounded-full transition active:scale-95 cursor-pointer"
             >
               {isPlaying ? (
@@ -175,7 +177,7 @@ export function FloatingMiniPlayer({
               type="button"
               onClick={onNext}
               disabled={!hasNext}
-              aria-label="次の曲"
+              aria-label={t("player.nextTrackAria")}
               className="flex h-8 w-8 items-center justify-center rounded-full text-white/80 transition hover:bg-white/12 hover:text-white disabled:opacity-30 cursor-pointer"
             >
               <SkipForward className="h-4 w-4 fill-current" />
@@ -184,7 +186,7 @@ export function FloatingMiniPlayer({
             <button
               type="button"
               onClick={onClose}
-              aria-label="プレイヤーを閉じる"
+              aria-label={t("player.closePlayerAria")}
               className="flex h-7 w-7 items-center justify-center rounded-full text-white/55 transition hover:bg-white/12 hover:text-white cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />

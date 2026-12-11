@@ -11,6 +11,8 @@ import {
   User,
   UserPlus,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -22,6 +24,7 @@ export function AuthStartScreen({
   defaultTab = "signup",
 }: AuthStartScreenProps) {
   const router = useRouter();
+  const { t } = useI18n();
   const configured = isSupabaseConfigured();
 
   const [tab, setTab] = useState<"login" | "signup">(defaultTab);
@@ -43,7 +46,7 @@ export function AuthStartScreen({
     if (!supabase) {
       setMessage({
         type: "error",
-        text: "Supabaseの環境変数が未設定です。.env.local を設定してください。",
+        text: t("auth.supabaseUnsetError"),
       });
       return;
     }
@@ -55,15 +58,13 @@ export function AuthStartScreen({
         options: {
           data: {
             username: `guest_${randomSuffix}`,
-            display_name: "ゲスト",
+            display_name: t("common.guest"),
           },
         },
       });
       if (error) {
         if (error.message.toLowerCase().includes("anonymous")) {
-          throw new Error(
-            "ゲスト機能を使うには、Supabase管理画面の Authentication > Providers で「Anonymous Sign-Ins」を有効にしてください。"
-          );
+          throw new Error(t("auth.anonymousDisabledError"));
         }
         throw error;
       }
@@ -72,7 +73,7 @@ export function AuthStartScreen({
     } catch (err) {
       setMessage({
         type: "error",
-        text: (err as Error).message || "ゲストアカウントの作成に失敗しました",
+        text: (err as Error).message || t("auth.guestCreateError"),
       });
     } finally {
       setIsGuestLoading(false);
@@ -87,7 +88,7 @@ export function AuthStartScreen({
     if (!supabase) {
       setMessage({
         type: "error",
-        text: "Supabaseの環境変数が未設定です。.env.local を設定してください。",
+        text: t("auth.supabaseUnsetError"),
       });
       return;
     }
@@ -108,9 +109,7 @@ export function AuthStartScreen({
           .toLowerCase()
           .replace(/[^a-z0-9_-]/g, "");
         if (cleanUsername.length < 2) {
-          throw new Error(
-            "ハンドルは2文字以上の半角英数字・ハイフン・アンダースコアで入力してください"
-          );
+          throw new Error(t("auth.handleInvalid"));
         }
 
         const { data, error } = await supabase.auth.signUp({
@@ -134,13 +133,13 @@ export function AuthStartScreen({
 
         setMessage({
           type: "success",
-          text: "アカウントを作成しました！確認メールをチェックするか、そのままログインしてください。",
+          text: t("auth.signupSuccess"),
         });
       }
     } catch (err) {
       setMessage({
         type: "error",
-        text: (err as Error).message || "認証に失敗しました",
+        text: (err as Error).message || t("auth.authError"),
       });
     } finally {
       setIsLoading(false);
@@ -152,6 +151,10 @@ export function AuthStartScreen({
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
+        <div className="mb-3 flex justify-end">
+          <LanguageSwitcher variant="compact" />
+        </div>
+
         <div className="liquid-glass-strong rounded-[32px] border border-white/12 p-6 shadow-2xl sm:p-7">
           {/* Brand Header */}
           <div className="mb-6 flex flex-col items-center text-center">
@@ -162,16 +165,15 @@ export function AuthStartScreen({
               Sounday
             </h1>
             <p className="mt-1.5 text-xs leading-relaxed text-white/60">
-              新しく聴いた曲を記録して、フレンドとシェアしよう
+              {t("auth.tagline")}
             </p>
           </div>
 
           {!configured && (
             <div className="mb-5 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-amber-200">
-              <p className="font-semibold">Supabase 未設定</p>
+              <p className="font-semibold">{t("auth.supabaseUnsetTitle")}</p>
               <p className="mt-1 text-amber-200/80">
-                `.env.local` に `NEXT_PUBLIC_SUPABASE_URL` と
-                `NEXT_PUBLIC_SUPABASE_ANON_KEY` を設定してください。
+                {t("auth.supabaseUnsetBody")}
               </p>
             </div>
           )}
@@ -189,12 +191,12 @@ export function AuthStartScreen({
               ) : (
                 <Sparkles className="h-4 w-4" />
               )}
-              ゲストとして始める（登録不要）
+              {t("auth.guestStartButton")}
             </button>
             <p className="mt-2 text-center text-[11px] leading-relaxed text-white/50">
-              自動でIDを発行し、フレンド機能もすぐ使えます。
+              {t("auth.guestNoteLine1")}
               <br />
-              ハンドル・ニックネーム変更やメール連携は後からいつでも可能です。
+              {t("auth.guestNoteLine2")}
             </p>
           </div>
 
@@ -202,7 +204,7 @@ export function AuthStartScreen({
           <div className="relative my-5 flex items-center">
             <div className="flex-1 border-t border-white/10" />
             <span className="px-3 text-[11px] font-medium text-white/40">
-              またはメールアドレスで
+              {t("auth.orWithEmail")}
             </span>
             <div className="flex-1 border-t border-white/10" />
           </div>
@@ -222,7 +224,7 @@ export function AuthStartScreen({
                   : "text-white/55 hover:text-white"
               }`}
             >
-              メールで新規登録
+              {t("auth.signupTab")}
             </button>
             <button
               type="button"
@@ -237,7 +239,7 @@ export function AuthStartScreen({
                   : "text-white/55 hover:text-white"
               }`}
             >
-              ログイン
+              {t("auth.loginTab")}
             </button>
           </div>
 
@@ -246,7 +248,7 @@ export function AuthStartScreen({
               <>
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-white/75">
-                    ハンドル（@ID・後から変更可）
+                    {t("auth.handleLabel")}
                   </label>
                   <div className="relative">
                     <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
@@ -254,7 +256,7 @@ export function AuthStartScreen({
                       type="text"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      placeholder="例: music_lover"
+                      placeholder={t("auth.handlePlaceholder")}
                       required
                       className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
                     />
@@ -262,13 +264,13 @@ export function AuthStartScreen({
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-white/75">
-                    ニックネーム（任意・後から変更可）
+                    {t("auth.nicknameLabel")}
                   </label>
                   <input
                     type="text"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="例: ハル"
+                    placeholder={t("auth.nicknamePlaceholder")}
                     className="w-full rounded-2xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
                   />
                 </div>
@@ -277,7 +279,7 @@ export function AuthStartScreen({
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-white/75">
-                メールアドレス
+                {t("auth.emailLabel")}
               </label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
@@ -285,7 +287,7 @@ export function AuthStartScreen({
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  placeholder={t("auth.emailPlaceholder")}
                   required
                   className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
                 />
@@ -294,7 +296,7 @@ export function AuthStartScreen({
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-white/75">
-                パスワード
+                {t("auth.passwordLabel")}
               </label>
               <div className="relative">
                 <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
@@ -302,7 +304,7 @@ export function AuthStartScreen({
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="6文字以上"
+                  placeholder={t("auth.passwordPlaceholder")}
                   minLength={6}
                   required
                   className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
@@ -332,7 +334,7 @@ export function AuthStartScreen({
               ) : (
                 <UserPlus className="h-4 w-4" />
               )}
-              {tab === "login" ? "メールアドレスでログイン" : "メールアドレスでアカウント作成"}
+              {tab === "login" ? t("auth.loginSubmit") : t("auth.signupSubmit")}
             </button>
           </form>
         </div>

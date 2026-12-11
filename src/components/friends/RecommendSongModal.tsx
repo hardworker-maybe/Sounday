@@ -11,6 +11,7 @@ import {
   Send,
   X,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import type { ITunesTrack, Profile, SongLog } from "@/types/song";
 import type { FriendRecommendationInput } from "@/types/friends";
 import { getProfileInitial } from "@/components/songs/AccountMenuModal";
@@ -40,6 +41,7 @@ export function RecommendSongModal({
   onClose,
   onSubmit,
 }: RecommendSongModalProps) {
+  const { t } = useI18n();
   const [recipientId, setRecipientId] = useState<string>("");
   const [sourceTab, setSourceTab] = useState<"mine" | "search">("mine");
   const [myFilter, setMyFilter] = useState("");
@@ -110,11 +112,11 @@ export function RecommendSongModal({
 
   const handleSend = async () => {
     if (!recipientId) {
-      setError("贈るふれんずを選んでください");
+      setError(t("friends.recErrorNoFriend"));
       return;
     }
     if (!selectedTrack) {
-      setError("おすすめする曲を選んでください");
+      setError(t("friends.recErrorNoSong"));
       return;
     }
     setIsSending(true);
@@ -131,7 +133,7 @@ export function RecommendSongModal({
       });
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "送信に失敗しました");
+      setError(e instanceof Error ? e.message : t("friends.recErrorSendFailed"));
     } finally {
       setIsSending(false);
     }
@@ -154,17 +156,17 @@ export function RecommendSongModal({
             </span>
             <div>
               <h2 className="text-sm font-bold text-white">
-                ふれんずにおすすめを贈る
+                {t("friends.recModalTitle")}
               </h2>
               <p className="text-[11px] text-white/60">
-                1日1曲まで・ひとことメッセージ付きで贈れます
+                {t("friends.recModalSubtitle")}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="閉じる"
+            aria-label={t("common.close")}
             className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/80 transition hover:bg-white/20 cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -176,11 +178,11 @@ export function RecommendSongModal({
           {/* 1. Recipient picker */}
           <div>
             <label className="mb-2 block text-[11px] font-bold tracking-wider text-white/65 uppercase">
-              贈る相手
+              {t("friends.recRecipientLabel")}
             </label>
             {friends.length === 0 ? (
               <p className="rounded-2xl bg-white/6 px-3.5 py-3 text-xs text-white/65">
-                まだふれんずがいません。「ふれんず管理」から追加しましょう！
+                {t("friends.recNoFriends")}
               </p>
             ) : (
               <div className="flex flex-wrap gap-2">
@@ -218,7 +220,7 @@ export function RecommendSongModal({
           <div>
             <div className="mb-2 flex items-center justify-between">
               <label className="text-[11px] font-bold tracking-wider text-white/65 uppercase">
-                おすすめする曲
+                {t("friends.recTrackLabel")}
               </label>
               <div className="inline-flex rounded-full bg-white/10 p-0.5 text-[11px] font-semibold">
                 <button
@@ -231,7 +233,7 @@ export function RecommendSongModal({
                   }`}
                 >
                   <Library className="h-3 w-3" />
-                  自分の記録
+                  {t("friends.recTabMyLogs")}
                 </button>
                 <button
                   type="button"
@@ -243,7 +245,7 @@ export function RecommendSongModal({
                   }`}
                 >
                   <Search className="h-3 w-3" />
-                  曲名検索
+                  {t("friends.recTabSearch")}
                 </button>
               </div>
             </div>
@@ -266,14 +268,14 @@ export function RecommendSongModal({
                     {selectedTrack.title}
                   </div>
                   <div className="truncate text-[11px] text-rose-100/80">
-                    {selectedTrack.artist || "アーティスト未設定"}
+                    {selectedTrack.artist || t("common.artistUnset")}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedTrack(null)}
                   className="rounded-full bg-white/15 p-1.5 text-white/80 hover:bg-white/25 cursor-pointer"
-                  aria-label="選択を解除"
+                  aria-label={t("friends.recClearSelectionAria")}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -288,14 +290,14 @@ export function RecommendSongModal({
                     type="text"
                     value={myFilter}
                     onChange={(e) => setMyFilter(e.target.value)}
-                    placeholder="自分の記録から絞り込み..."
+                    placeholder={t("friends.recFilterPlaceholder")}
                     className="w-full rounded-2xl bg-white/10 py-2 pr-3 pl-8 text-xs text-white placeholder-white/45 outline-none ring-1 ring-white/15 focus:ring-rose-400/60"
                   />
                 </div>
                 <div className="max-h-44 space-y-1 overflow-y-auto pr-1">
                   {filteredMySongs.length === 0 ? (
                     <p className="py-5 text-center text-xs text-white/55">
-                      一致する記録がありません。「曲名検索」からも選べます。
+                      {t("friends.recNoMatch")}
                     </p>
                   ) : (
                     filteredMySongs.map((song) => {
@@ -337,7 +339,7 @@ export function RecommendSongModal({
                               {song.title}
                             </div>
                             <div className="truncate text-[11px] text-white/60">
-                              {song.artist || "アーティスト未設定"}
+                              {song.artist || t("common.artistUnset")}
                             </div>
                           </div>
                           {isPicked && (
@@ -363,7 +365,7 @@ export function RecommendSongModal({
                         setItunesResults([]);
                       }
                     }}
-                    placeholder="曲名やアーティスト名で検索 (Apple Music)..."
+                    placeholder={t("friends.recSearchPlaceholder")}
                     className="w-full rounded-2xl bg-white/10 py-2 pr-8 pl-8 text-xs text-white placeholder-white/45 outline-none ring-1 ring-white/15 focus:ring-rose-400/60"
                   />
                   {isSearching && (
@@ -374,10 +376,10 @@ export function RecommendSongModal({
                   {itunesResults.length === 0 ? (
                     <p className="py-5 text-center text-xs text-white/55">
                       {itunesQuery.trim().length < 2
-                        ? "2文字以上入力して曲を検索"
+                        ? t("friends.recSearchPrompt")
                         : isSearching
-                        ? "検索中..."
-                        : "曲が見つかりませんでした"}
+                          ? t("common.searching")
+                          : t("friends.recSearchEmpty")}
                     </p>
                   ) : (
                     itunesResults.map((track) => {
@@ -431,14 +433,14 @@ export function RecommendSongModal({
           {/* 3. Message */}
           <div>
             <label className="mb-1.5 block text-[11px] font-bold tracking-wider text-white/65 uppercase">
-              ひとことメッセージ（任意）
+              {t("friends.recMessageLabel")}
             </label>
             <textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               rows={2}
               maxLength={200}
-              placeholder="例：夜のドライブに合いそう！イントロ最高だから聴いてみて🎧"
+              placeholder={t("friends.recMessagePlaceholder")}
               className="w-full resize-none rounded-2xl bg-white/10 px-3.5 py-2.5 text-xs text-white placeholder-white/45 outline-none ring-1 ring-white/15 focus:ring-rose-400/60"
             />
           </div>
@@ -457,7 +459,7 @@ export function RecommendSongModal({
             onClick={onClose}
             className="rounded-full bg-white/10 px-4 py-2 text-xs font-semibold text-white/80 hover:bg-white/15 cursor-pointer"
           >
-            キャンセル
+            {t("common.cancel")}
           </button>
           <button
             type="button"
@@ -470,7 +472,7 @@ export function RecommendSongModal({
             ) : (
               <Send className="h-3.5 w-3.5" />
             )}
-            おすすめを贈る
+            {t("friends.recSubmit")}
           </button>
         </div>
       </div>

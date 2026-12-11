@@ -14,6 +14,7 @@ import {
   Star,
   X,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import type { ITunesTrack, SongLog, SongLogInput } from "@/types/song";
 
 interface SongFormModalProps {
@@ -23,19 +24,6 @@ interface SongFormModalProps {
   onClose: () => void;
   onSubmit: (input: SongLogInput, editingId?: string) => Promise<void> | void;
 }
-
-const PRESET_TAGS = [
-  "J-POP",
-  "ロック",
-  "ボカロ",
-  "洋楽",
-  "シティポップ",
-  "アニソン",
-  "チル",
-  "エモい",
-  "ドライブ",
-  "お気に入り",
-];
 
 function getTodayIso(): string {
   const now = new Date();
@@ -52,6 +40,19 @@ export function SongFormModal({
   onClose,
   onSubmit,
 }: SongFormModalProps) {
+  const { t } = useI18n();
+  const tagGroups = [
+    {
+      label: t("form.tagGroupGenre"),
+      tags: t("form.presetTagsGenre").split(","),
+    },
+    {
+      label: t("form.tagGroupMood"),
+      tags: t("form.presetTagsMood").split(","),
+    },
+  ];
+  const allPresetTags = tagGroups.flatMap((g) => g.tags);
+
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
   const [listenedDate, setListenedDate] = useState(defaultDate || getTodayIso());
@@ -199,16 +200,26 @@ export function SongFormModal({
     setTags(tags.filter((t) => t !== target));
   };
 
+  const toggleTag = (target: string) => {
+    if (tags.includes(target)) {
+      removeTag(target);
+    } else {
+      setTags([...tags, target]);
+    }
+  };
+
+  const customTags = tags.filter((tag) => !allPresetTags.includes(tag));
+
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setError("曲名を入力してください");
+      setError(t("form.errorTitleRequired"));
       return;
     }
 
     const parsedBpm = bpm.trim() ? Number(bpm.trim()) : null;
     if (parsedBpm !== null && (!Number.isFinite(parsedBpm) || parsedBpm <= 0)) {
-      setError("BPMは正の数値で入力してください");
+      setError(t("form.errorBpmPositive"));
       return;
     }
 
@@ -234,7 +245,7 @@ export function SongFormModal({
       );
       onClose();
     } catch (err) {
-      setError((err as Error).message || "保存に失敗しました");
+      setError((err as Error).message || t("form.errorSaveFailed"));
     } finally {
       setIsSaving(false);
     }
@@ -257,12 +268,12 @@ export function SongFormModal({
             id="song-form-title"
             className="text-xl font-bold tracking-tight text-white"
           >
-            {editingSong ? "曲の記録を編集" : "新しく聴いた曲を記録"}
+            {editingSong ? t("form.titleEdit") : t("form.titleNew")}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="閉じる"
+            aria-label={t("common.close")}
             className="flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-zinc-400 transition hover:bg-white/10 hover:text-white cursor-pointer"
           >
             <X className="h-5 w-5" />
@@ -273,9 +284,9 @@ export function SongFormModal({
           {/* Title with iTunes autocomplete */}
           <div className="relative">
             <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-              曲名 <span className="text-rose-400">*</span>
+              {t("form.songTitleLabel")} <span className="text-rose-400">*</span>
               <span className="ml-2 font-normal text-zinc-500">
-                入力すると iTunes から候補をサジェストします
+                {t("form.songTitleHint")}
               </span>
             </label>
             <div className="relative">
@@ -285,7 +296,7 @@ export function SongFormModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
-                placeholder="例: ソラニン、Week End、Rather Be..."
+                placeholder={t("form.songTitlePlaceholder")}
                 className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-2.5 pr-10 pl-10 text-sm text-white placeholder:text-zinc-500 focus:border-rose-400 focus:outline-none"
                 required
               />
@@ -298,13 +309,13 @@ export function SongFormModal({
             {showSuggestions && suggestions.length > 0 && (
               <div className="liquid-sheet absolute z-20 mt-2 max-h-72 w-full overflow-y-auto rounded-2xl p-1.5 shadow-2xl">
                 <div className="flex items-center justify-between px-2.5 py-1 text-[11px] text-zinc-400">
-                  <span>iTunes 検索候補（クリックで自動入力）</span>
+                  <span>{t("form.itunesSuggestionsHeader")}</span>
                   <button
                     type="button"
                     onClick={() => setShowSuggestions(false)}
                     className="text-zinc-500 hover:text-zinc-200 cursor-pointer"
                   >
-                    閉じる
+                    {t("common.close")}
                   </button>
                 </div>
                 {suggestions.map((track) => (
@@ -339,7 +350,7 @@ export function SongFormModal({
                     </div>
                     {track.previewUrl && (
                       <span className="shrink-0 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-medium text-rose-300">
-                        試聴あり
+                        {t("common.previewBadge")}
                       </span>
                     )}
                   </button>
@@ -359,10 +370,10 @@ export function SongFormModal({
               />
               <div className="min-w-0 flex-1 text-xs">
                 <div className="font-medium text-emerald-300">
-                  ジャケット画像を設定済み
+                  {t("form.artworkSet")}
                 </div>
                 <div className="truncate text-zinc-400">
-                  {previewUrl ? "30秒試聴URLも自動セット済み" : "試聴URLなし"}
+                  {previewUrl ? t("form.previewAutoSet") : t("form.noPreviewUrl")}
                 </div>
               </div>
               <button
@@ -373,7 +384,7 @@ export function SongFormModal({
                 }}
                 className="rounded-lg px-2 py-1 text-xs text-zinc-400 hover:bg-white/10 hover:text-white cursor-pointer"
               >
-                クリア
+                {t("common.clear")}
               </button>
             </div>
           )}
@@ -382,20 +393,21 @@ export function SongFormModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                アーティスト名
+                {t("form.artistLabel")}
               </label>
               <input
                 type="text"
                 value={artist}
                 onChange={(e) => setArtist(e.target.value)}
-                placeholder="例: ASIAN KUNG-FU GENERATION"
+                placeholder={t("form.artistPlaceholder")}
                 className="w-full rounded-2xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-rose-400 focus:outline-none"
               />
             </div>
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                聴いた日 <span className="text-rose-400">*</span>
+                {t("form.listenedDateLabel")}{" "}
+                <span className="text-rose-400">*</span>
               </label>
               <input
                 type="date"
@@ -411,7 +423,7 @@ export function SongFormModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                評価（★1〜5）
+                {t("form.ratingLabel")}
               </label>
               <div className="flex items-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
                 {[1, 2, 3, 4, 5].map((num) => (
@@ -420,7 +432,7 @@ export function SongFormModal({
                     type="button"
                     onClick={() => setRating(rating === num ? null : num)}
                     className="p-0.5 transition hover:scale-110 cursor-pointer"
-                    aria-label={`${num}つ星`}
+                    aria-label={t("form.starAria", { num })}
                   >
                     <Star
                       className={`h-6 w-6 ${
@@ -432,14 +444,14 @@ export function SongFormModal({
                   </button>
                 ))}
                 <span className="ml-auto text-xs text-zinc-400">
-                  {rating ? `★${rating}` : "未設定"}
+                  {rating ? `★${rating}` : t("common.unset")}
                 </span>
               </div>
             </div>
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-                公開設定
+                {t("form.visibilityLabel")}
               </label>
               <button
                 type="button"
@@ -454,108 +466,44 @@ export function SongFormModal({
                   {isPublic ? (
                     <>
                       <Globe className="h-4 w-4 text-emerald-400" />
-                      公開マイリストに表示
+                      {t("form.visibilityPublic")}
                     </>
                   ) : (
                     <>
                       <Lock className="h-4 w-4 text-zinc-400" />
-                      自分だけ（非公開）
+                      {t("form.visibilityPrivate")}
                     </>
                   )}
                 </span>
-                <span className="text-xs opacity-75">切替</span>
+                <span className="text-xs opacity-75">
+                  {t("common.switchToggle")}
+                </span>
               </button>
-            </div>
-          </div>
-
-          {/* Tags */}
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-              タグ（ジャンル・雰囲気）
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addTag(tagInput);
-                  }
-                }}
-                placeholder="タグを入力して Enter..."
-                className="flex-1 rounded-2xl border border-white/15 bg-white/[0.04] px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-rose-400 focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => addTag(tagInput)}
-                className="inline-flex items-center gap-1 rounded-2xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-white/10 cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                追加
-              </button>
-            </div>
-
-            {/* Active tags */}
-            {tags.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2.5 py-1 text-xs font-medium text-rose-200"
-                  >
-                    #{tag}
-                    <button
-                      type="button"
-                      onClick={() => removeTag(tag)}
-                      className="rounded-full p-0.5 hover:bg-white/10 cursor-pointer"
-                      aria-label={`${tag}を削除`}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {/* Preset tag pills */}
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {PRESET_TAGS.filter((t) => !tags.includes(t)).map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => addTag(preset)}
-                  className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-zinc-400 transition hover:border-white/25 hover:text-zinc-200 cursor-pointer"
-                >
-                  + {preset}
-                </button>
-              ))}
             </div>
           </div>
 
           {/* Memo */}
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-              感想・刺さったポイント
+              {t("form.memoLabel")}
             </label>
             <textarea
               rows={3}
               value={memo}
               onChange={(e) => setMemo(e.target.value)}
-              placeholder="サビのコード進行が最高、ギターの音色が好き、など..."
+              placeholder={t("form.memoPlaceholder")}
               className="w-full rounded-2xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-rose-400 focus:outline-none"
             />
           </div>
 
-          {/* Advanced (BPM / Key / External URL) */}
+          {/* Advanced (Tags / BPM / Key / External URL) */}
           <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
             <button
               type="button"
               onClick={() => setShowAdvanced((v) => !v)}
               className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-semibold text-zinc-400 hover:text-zinc-200 cursor-pointer"
             >
-              <span>詳細オプション（BPM・キー・外部リンク）</span>
+              <span>{t("form.advancedOptions")}</span>
               {showAdvanced ? (
                 <ChevronUp className="h-4 w-4" />
               ) : (
@@ -564,8 +512,113 @@ export function SongFormModal({
             </button>
 
             {showAdvanced && (
-              <div className="space-y-3 border-t border-white/10 p-4">
-                <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-4 border-t border-white/10 p-4">
+                {/* Tags */}
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <label className="text-xs font-medium text-zinc-400">
+                      {t("form.tagsLabel")}
+                    </label>
+                    {tags.length > 0 && (
+                      <div className="flex items-center gap-2 text-[11px]">
+                        <span className="text-rose-300/90">
+                          {t("form.tagsSelectedCount", { count: tags.length })}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setTags([])}
+                          className="text-zinc-500 transition hover:text-zinc-300 cursor-pointer"
+                        >
+                          {t("form.clearAllTags")}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
+                    {tagGroups.map((group) => (
+                      <div key={group.label}>
+                        <div className="mb-1.5 text-[10px] font-medium tracking-wide text-zinc-500">
+                          {group.label}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {group.tags.map((preset) => {
+                            const isSelected = tags.includes(preset);
+                            return (
+                              <button
+                                key={preset}
+                                type="button"
+                                onClick={() => toggleTag(preset)}
+                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                                  isSelected
+                                    ? "border-rose-400/40 bg-rose-500/20 text-rose-200"
+                                    : "border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
+                                }`}
+                              >
+                                {isSelected && <Check className="h-3 w-3" />}
+                                {preset}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+
+                    {/* Custom tags */}
+                    {customTags.length > 0 && (
+                      <div className="border-t border-white/[0.06] pt-2.5">
+                        <div className="mb-1.5 text-[10px] font-medium tracking-wide text-zinc-500">
+                          {t("form.addedTagsLabel")}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {customTags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="inline-flex items-center gap-1 rounded-full border border-rose-400/40 bg-rose-500/20 px-2.5 py-0.5 text-[11px] font-medium text-rose-200"
+                            >
+                              #{tag}
+                              <button
+                                type="button"
+                                onClick={() => removeTag(tag)}
+                                className="rounded-full p-0.5 hover:bg-white/10 cursor-pointer"
+                                aria-label={t("form.removeTagAria", { tag })}
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Custom tag input */}
+                    <div className="flex gap-2 border-t border-white/[0.06] pt-2.5">
+                      <input
+                        type="text"
+                        value={tagInput}
+                        onChange={(e) => setTagInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            addTag(tagInput);
+                          }
+                        }}
+                        placeholder={t("form.customTagPlaceholder")}
+                        className="flex-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:border-rose-400 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => addTag(tagInput)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/10 cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        {t("common.add")}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 border-t border-white/[0.08] pt-3.5">
                   <div>
                     <label className="mb-1 block text-xs text-zinc-400">
                       BPM
@@ -576,33 +629,33 @@ export function SongFormModal({
                       max={400}
                       value={bpm}
                       onChange={(e) => setBpm(e.target.value)}
-                      placeholder="例: 132"
-                      className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:border-rose-400 focus:outline-none"
+                      placeholder={t("form.bpmPlaceholder")}
+                      className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-rose-400 focus:outline-none"
                     />
                   </div>
                   <div>
                     <label className="mb-1 block text-xs text-zinc-400">
-                      キー (Key)
+                      {t("form.keyLabel")}
                     </label>
                     <input
                       type="text"
                       value={musicalKey}
                       onChange={(e) => setMusicalKey(e.target.value)}
-                      placeholder="例: C#m / E major"
-                      className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:border-rose-400 focus:outline-none"
+                      placeholder={t("form.keyPlaceholder")}
+                      className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-rose-400 focus:outline-none"
                     />
                   </div>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs text-zinc-400">
-                    外部リンク URL（Apple Music / YouTube / Spotify）
+                    {t("form.externalUrlLabel")}
                   </label>
                   <input
                     type="url"
                     value={externalUrl}
                     onChange={(e) => setExternalUrl(e.target.value)}
                     placeholder="https://..."
-                    className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:border-rose-400 focus:outline-none"
+                    className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-rose-400 focus:outline-none"
                   />
                 </div>
               </div>
@@ -622,7 +675,7 @@ export function SongFormModal({
               onClick={onClose}
               className="liquid-pill rounded-2xl px-4 py-2.5 text-sm font-medium text-white transition cursor-pointer"
             >
-              キャンセル
+              {t("common.cancel")}
             </button>
             <button
               type="submit"
@@ -634,7 +687,7 @@ export function SongFormModal({
               ) : (
                 <Check className="h-4 w-4" />
               )}
-              {editingSong ? "変更を保存" : "この曲を記録する"}
+              {editingSong ? t("form.submitEdit") : t("form.submitNew")}
             </button>
           </div>
         </form>

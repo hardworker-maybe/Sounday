@@ -1,12 +1,27 @@
-export async function loadJapaneseOgFont(
+import type { Locale } from "@/lib/i18n/config";
+
+function pickGoogleFontFamily(text: string, locale?: Locale): string {
+  // Detect Hangul characters
+  if (locale === "ko" || /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(text)) {
+    return "Noto+Sans+KR";
+  }
+  if (locale === "zh") {
+    return "Noto+Sans+SC";
+  }
+  return "Noto+Sans+JP";
+}
+
+export async function loadOgFont(
   text: string,
-  weight: 400 | 700 = 700
+  weight: 400 | 700 = 700,
+  locale?: Locale
 ): Promise<ArrayBuffer | null> {
   try {
     const uniqueChars = Array.from(new Set(text)).join("");
     if (!uniqueChars) return null;
 
-    const cssUrl = `https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@${weight}&text=${encodeURIComponent(
+    const family = pickGoogleFontFamily(uniqueChars, locale);
+    const cssUrl = `https://fonts.googleapis.com/css2?family=${family}:wght@${weight}&text=${encodeURIComponent(
       uniqueChars
     )}`;
 
@@ -31,3 +46,6 @@ export async function loadJapaneseOgFont(
     return null;
   }
 }
+
+/** Backwards-compatible alias */
+export const loadJapaneseOgFont = loadOgFont;

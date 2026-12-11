@@ -14,20 +14,23 @@ import {
   TrendingUp,
   Upload,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import type { SongLog, SongLogInput } from "@/types/song";
 import { RecommendationsSection } from "./RecommendationsSection";
+import { PeriodFilterBar, type PeriodFilter } from "./PeriodFilterBar";
 
 interface InsightsViewProps {
   songs: SongLog[];
   monthSongs: SongLog[];
-  selectedMonth: string;
+  periodFilter: PeriodFilter;
+  currentMonth: string;
   availableMonths: string[];
   monthLabel: string;
   todayIso: string;
   playingSongId: string | null;
   isAudioPlaying: boolean;
   readOnly: boolean;
-  onSelectMonth: (month: string) => void;
+  onChangePeriod: (next: PeriodFilter) => void;
   onSelectSong: (song: SongLog) => void;
   onQuickPlay: (song: SongLog) => void;
   onQuickAddSong: (input: SongLogInput) => Promise<void> | void;
@@ -35,12 +38,6 @@ interface InsightsViewProps {
   onSelectTagFilter: (tag: string) => void;
   onTriggerExcelImport: () => void;
   onExportExcel: () => void;
-}
-
-function formatMonthLabel(monthKey: string): string {
-  if (monthKey === "all") return "全期間";
-  const [y, m] = monthKey.split("-");
-  return `${y}年${Number(m)}月`;
 }
 
 function calculateStreak(songs: SongLog[]): number {
@@ -68,14 +65,15 @@ function calculateStreak(songs: SongLog[]): number {
 export function InsightsView({
   songs,
   monthSongs,
-  selectedMonth,
+  periodFilter,
+  currentMonth,
   availableMonths,
   monthLabel,
   todayIso,
   playingSongId,
   isAudioPlaying,
   readOnly,
-  onSelectMonth,
+  onChangePeriod,
   onSelectSong,
   onQuickPlay,
   onQuickAddSong,
@@ -84,6 +82,7 @@ export function InsightsView({
   onTriggerExcelImport,
   onExportExcel,
 }: InsightsViewProps) {
+  const { t } = useI18n();
   const [randomSeed, setRandomSeed] = useState(0);
 
   const stats = useMemo(() => {
@@ -145,50 +144,31 @@ export function InsightsView({
 
   return (
     <div className="space-y-4">
-      {/* Header + Month Switcher + Monthly Share Card CTA */}
-      <section className="liquid-glass-strong flex flex-wrap items-center justify-between gap-3 rounded-[26px] p-4 sm:p-5">
-        <div>
-          <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
-            Recap
-          </h2>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => onSelectMonth("all")}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                selectedMonth === "all"
-                  ? "liquid-pill-active"
-                  : "liquid-pill text-white/80"
-              }`}
-            >
-              全期間
-            </button>
-            {availableMonths.map((month) => (
-              <button
-                key={month}
-                type="button"
-                onClick={() => onSelectMonth(month)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                  selectedMonth === month
-                    ? "liquid-pill-active"
-                    : "liquid-pill text-white/80"
-                }`}
-              >
-                {formatMonthLabel(month)}
-              </button>
-            ))}
-          </div>
-        </div>
+      {/* Header + Period Filter + Monthly Share Card CTA */}
+      <section className="liquid-glass-strong flex flex-col gap-3 rounded-[26px] p-4 sm:p-5">
+        <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
+          {t("insights.title")}
+        </h2>
+
+        <PeriodFilterBar
+          value={periodFilter}
+          currentMonth={currentMonth}
+          availableMonths={availableMonths}
+          todayIso={todayIso}
+          onChange={onChangePeriod}
+        />
 
         {monthSongs.length > 0 && (
-          <button
-            type="button"
-            onClick={onOpenMonthlyCard}
-            className="liquid-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white cursor-pointer"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {monthLabel} のまとめカードを作る
-          </button>
+          <div className="pt-0.5">
+            <button
+              type="button"
+              onClick={onOpenMonthlyCard}
+              className="liquid-cta inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold text-white cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              {t("insights.createSummaryCard", { period: monthLabel })}
+            </button>
+          </div>
         )}
       </section>
 
@@ -196,44 +176,50 @@ export function InsightsView({
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="liquid-glass rounded-[24px] p-4">
           <div className="text-[11px] font-semibold text-white/55">
-            聴いた曲数
+            {t("insights.statSongs")}
           </div>
           <div className="mt-1.5 flex items-baseline gap-1">
             <span className="text-2xl font-bold text-white tabular-nums sm:text-3xl">
               {stats.total}
             </span>
-            <span className="text-xs text-white/60">曲</span>
+            <span className="text-xs text-white/60">
+              {t("insights.statSongsUnit")}
+            </span>
           </div>
         </div>
 
         <div className="liquid-glass rounded-[24px] p-4">
           <div className="text-[11px] font-semibold text-white/55">
-            記録日数
+            {t("insights.statDays")}
           </div>
           <div className="mt-1.5 flex items-baseline gap-1">
             <span className="text-2xl font-bold text-white tabular-nums sm:text-3xl">
               {stats.days}
             </span>
-            <span className="text-xs text-white/60">日</span>
+            <span className="text-xs text-white/60">
+              {t("insights.statDaysUnit")}
+            </span>
           </div>
         </div>
 
         <div className="liquid-glass rounded-[24px] p-4">
           <div className="text-[11px] font-semibold text-white/55">
-            連続記録
+            {t("insights.statStreak")}
           </div>
           <div className="mt-1.5 flex items-center gap-1.5">
             <Flame className="h-5 w-5 text-rose-400" />
             <span className="text-2xl font-bold text-white tabular-nums sm:text-3xl">
               {stats.streak}
             </span>
-            <span className="text-xs text-white/60">日</span>
+            <span className="text-xs text-white/60">
+              {t("insights.statDaysUnit")}
+            </span>
           </div>
         </div>
 
         <div className="liquid-glass rounded-[24px] p-4">
           <div className="text-[11px] font-semibold text-white/55">
-            平均評価
+            {t("insights.statAvgRating")}
           </div>
           <div className="mt-1.5 flex items-center gap-1.5">
             <Star className="h-5 w-5 fill-amber-300 text-amber-300" />
@@ -281,7 +267,7 @@ export function InsightsView({
                   className="liquid-pill inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold text-white transition active:scale-95 cursor-pointer"
                 >
                   <Shuffle className="h-3 w-3" />
-                  シャッフル
+                  {t("insights.shuffle")}
                 </button>
               </div>
 
@@ -307,7 +293,9 @@ export function InsightsView({
 
                 <div className="min-w-0 flex-1">
                   <div className="text-[11px] font-semibold text-white/60 tabular-nums">
-                    {rediscoverySong.listened_date} に発見
+                    {t("insights.discoveredOn", {
+                      date: rediscoverySong.listened_date,
+                    })}
                   </div>
                   <button
                     type="button"
@@ -317,7 +305,7 @@ export function InsightsView({
                     {rediscoverySong.title}
                   </button>
                   <p className="truncate text-xs text-white/70">
-                    {rediscoverySong.artist || "アーティスト未設定"}
+                    {rediscoverySong.artist || t("common.artistUnset")}
                   </p>
                   {rediscoverySong.memo && (
                     <p className="mt-1.5 line-clamp-2 text-xs text-white/65">
@@ -334,12 +322,12 @@ export function InsightsView({
                       {isRediscoveryPlaying ? (
                         <>
                           <Pause className="h-3.5 w-3.5 fill-current" />
-                          一時停止
+                          {t("common.pause")}
                         </>
                       ) : (
                         <>
                           <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />
-                          30秒試聴
+                          {t("common.preview30s")}
                         </>
                       )}
                     </button>
@@ -355,11 +343,11 @@ export function InsightsView({
           <div>
             <div className="mb-3 flex items-center gap-1.5 text-xs font-bold text-white/80">
               <TrendingUp className="h-3.5 w-3.5 text-rose-300" />
-              よく出会うアーティスト Top 5
+              {t("insights.topArtistsTitle")}
             </div>
             {topArtists.length === 0 ? (
               <p className="text-xs text-white/50">
-                アーティスト情報がまだありません
+                {t("insights.noArtistsYet")}
               </p>
             ) : (
               <div className="space-y-2">
@@ -389,7 +377,7 @@ export function InsightsView({
                       </span>
                     </div>
                     <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-white/80 tabular-nums">
-                      {info.count}曲
+                      {t("common.songsUnit", { count: info.count })}
                     </span>
                   </div>
                 ))}
@@ -401,7 +389,7 @@ export function InsightsView({
             <div>
               <div className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-white/80">
                 <Hash className="h-3.5 w-3.5 text-fuchsia-300" />
-                ムード＆ジャンルタグ
+                {t("insights.moodTagsTitle")}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {topTags.map(([tag, count]) => (
@@ -428,10 +416,10 @@ export function InsightsView({
         <section className="liquid-glass flex flex-wrap items-center justify-between gap-3 rounded-[24px] px-5 py-4">
           <div>
             <div className="text-sm font-bold text-white">
-              Excel バックアップ・移行
+              {t("insights.excelTitle")}
             </div>
             <p className="mt-0.5 text-xs text-white/60">
-              「新しく聞いた曲☆.xlsx」形式での取り込み・書き出しができます
+              {t("insights.excelDesc")}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -441,7 +429,7 @@ export function InsightsView({
               className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-white transition active:scale-95 cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5" />
-              Excel取込
+              {t("insights.excelImport")}
             </button>
             <button
               type="button"
@@ -449,7 +437,7 @@ export function InsightsView({
               className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-white transition active:scale-95 cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
-              Excel書出
+              {t("insights.excelExport")}
             </button>
           </div>
         </section>

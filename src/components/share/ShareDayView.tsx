@@ -14,6 +14,8 @@ import type { SongLog } from "@/types/song";
 import { AudioPreviewPlayer } from "@/components/songs/AudioPreviewPlayer";
 import { ShareButton } from "@/components/share/ShareButton";
 import { ShareCardModal } from "@/components/share/ShareCardModal";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { formatDateWithWeekday } from "@/lib/i18n/format";
 import type { ShareCardPayload } from "@/lib/shareCardCanvas";
 
 const LOCAL_STORAGE_KEY = "music-log-app:songs:v1";
@@ -23,15 +25,8 @@ interface ShareDayViewProps {
   initialSongs: SongLog[];
 }
 
-function formatJapaneseFullDate(isoDate: string): string {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  if (!y || !m || !d) return isoDate;
-  const dt = new Date(y, m - 1, d);
-  const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
-  return `${y}年${m}月${d}日 (${weekdays[dt.getDay()]})`;
-}
-
 export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
+  const { locale, t } = useI18n();
   const [songs, setSongs] = useState<SongLog[]>(initialSongs);
   const [cardPayload, setCardPayload] = useState<ShareCardPayload | null>(null);
 
@@ -53,7 +48,7 @@ export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
     });
   }, [date]);
 
-  const formattedDate = formatJapaneseFullDate(date);
+  const formattedDate = formatDateWithWeekday(date, locale);
 
   return (
     <div className="min-h-screen px-4 py-6 sm:px-6 sm:py-10">
@@ -65,7 +60,7 @@ export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
             className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Sounday に戻る
+            {t("share.backToSounday")}
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -83,13 +78,16 @@ export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
                 className="liquid-cta inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold cursor-pointer sm:flex-none sm:py-2"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                共有カードを生成
+                {t("share.createShareCard")}
               </button>
             )}
             <ShareButton
               path={`/share/day/${date}`}
-              label="URLコピー"
-              shareText={`${formattedDate} に聴いた曲（${songs.length}曲）| Sounday`}
+              label={t("share.copyUrlShort")}
+              shareText={t("share.dayShareText", {
+                date: formattedDate,
+                count: songs.length,
+              })}
               showXShare={true}
             />
           </div>
@@ -102,10 +100,10 @@ export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
             DAILY MUSIC LOG
           </div>
           <h1 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            {formattedDate} に聴いた曲
+            {t("share.dayHeading", { date: formattedDate })}
           </h1>
           <p className="mt-1.5 text-sm text-white/70">
-            この日に新しく発見した {songs.length} 曲の記録です。
+            {t("share.daySubtitle", { count: songs.length })}
           </p>
         </section>
 
@@ -114,7 +112,7 @@ export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
           <div className="liquid-glass flex flex-col items-center justify-center rounded-[28px] py-16 text-center">
             <Disc3 className="h-12 w-12 text-white/40" />
             <p className="mt-3 text-sm font-medium text-white/80">
-              この日の公開レコードはまだありません
+              {t("share.dayEmpty")}
             </p>
           </div>
         ) : (
@@ -150,7 +148,7 @@ export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
                           {song.title}
                         </h2>
                         <p className="truncate text-sm text-zinc-400">
-                          {song.artist || "アーティスト未設定"}
+                          {song.artist || t("common.artistUnset")}
                         </p>
                       </div>
 
@@ -158,7 +156,7 @@ export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
                         href={`/share/${song.id}`}
                         className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
                       >
-                        詳細
+                        {t("share.detailLink")}
                         <ExternalLink className="h-3 w-3" />
                       </Link>
                     </div>

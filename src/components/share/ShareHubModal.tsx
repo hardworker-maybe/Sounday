@@ -17,6 +17,8 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { formatDateWithWeekday } from "@/lib/i18n/format";
 import type { Profile, SongLog } from "@/types/song";
 import type { ShareCardPayload } from "@/lib/shareCardCanvas";
 
@@ -31,14 +33,6 @@ interface ShareHubModalProps {
   onOpenCardStudio: (payload: ShareCardPayload, sharePath?: string) => void;
 }
 
-function formatJapaneseDate(isoDate: string): string {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  if (!y || !m || !d) return isoDate;
-  const date = new Date(y, m - 1, d);
-  const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
-  return `${m}月${d}日 (${weekdays[date.getDay()]})`;
-}
-
 export function ShareHubModal({
   isOpen,
   songs,
@@ -49,6 +43,7 @@ export function ShareHubModal({
   onClose,
   onOpenCardStudio,
 }: ShareHubModalProps) {
+  const { locale, t } = useI18n();
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedSongId, setSelectedSongId] = useState<string>("");
   const [songQuery, setSongQuery] = useState<string>("");
@@ -106,7 +101,7 @@ export function ShareHubModal({
         setCopiedKey((prev) => (prev === key ? null : prev));
       }, 2000);
     } catch {
-      window.prompt("URLをコピーしてください:", fullUrl);
+      window.prompt(t("share.copyUrlPrompt"), fullUrl);
     }
   };
 
@@ -151,10 +146,10 @@ export function ShareHubModal({
             </div>
             <div>
               <h2 id="share-hub-title" className="text-base font-bold text-white">
-                シェアスタジオ
+                {t("share.hubTitle")}
               </h2>
               <p className="text-xs text-zinc-400">
-                その日の曲・まとめカード・公開マイリストをシェア
+                {t("share.hubSubtitle")}
               </p>
             </div>
           </div>
@@ -162,7 +157,7 @@ export function ShareHubModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="閉じる"
+            aria-label={t("common.close")}
             className="flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-zinc-400 transition hover:bg-white/10 hover:text-white cursor-pointer"
           >
             <X className="h-5 w-5" />
@@ -178,11 +173,11 @@ export function ShareHubModal({
                 <div className="flex items-center gap-2">
                   <Music2 className="h-4 w-4 text-rose-400" />
                   <h3 className="text-sm font-bold text-white">
-                    1曲えらんで共有
+                    {t("share.singleSectionTitle")}
                   </h3>
                 </div>
                 <span className="text-[11px] text-zinc-400">
-                  単曲カードを作成
+                  {t("share.singleSectionSubtitle")}
                 </span>
               </div>
 
@@ -192,7 +187,7 @@ export function ShareHubModal({
                   type="text"
                   value={songQuery}
                   onChange={(e) => setSongQuery(e.target.value)}
-                  placeholder="曲名やアーティストで絞り込み..."
+                  placeholder={t("share.singleSearchPlaceholder")}
                   className="liquid-input w-full rounded-xl py-2 pr-3 pl-8 text-xs text-white placeholder:text-zinc-500 focus:outline-none"
                 />
               </div>
@@ -238,7 +233,7 @@ export function ShareHubModal({
                 })}
                 {filteredSongs.length === 0 && (
                   <p className="py-2 text-xs text-zinc-400">
-                    該当する曲が見つかりません
+                    {t("share.noMatchingTracks")}
                   </p>
                 )}
               </div>
@@ -264,7 +259,9 @@ export function ShareHubModal({
                     className="liquid-cta flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold cursor-pointer"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    「{activeSingleSong.title}」の共有カードを作成
+                    {t("share.createSingleCard", {
+                      title: activeSingleSong.title,
+                    })}
                   </button>
                 </div>
               )}
@@ -277,19 +274,19 @@ export function ShareHubModal({
               <div className="flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-rose-400" />
                 <h3 className="text-sm font-bold text-white">
-                  その日聴いた曲を共有
+                  {t("share.daySectionTitle")}
                 </h3>
               </div>
               {activeDate && (
                 <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300 tabular-nums">
-                  {activeDaySongs.length}曲
+                  {t("common.songsUnit", { count: activeDaySongs.length })}
                 </span>
               )}
             </div>
 
             {datesGrouped.length === 0 ? (
               <p className="mt-3 text-xs text-zinc-400">
-                まだ記録された曲がありません
+                {t("share.noRecordedSongsYet")}
               </p>
             ) : (
               <>
@@ -308,7 +305,7 @@ export function ShareHubModal({
                             : "liquid-pill text-zinc-300"
                         }`}
                       >
-                        {formatJapaneseDate(date)}
+                        {formatDateWithWeekday(date, locale)}
                         <span className="ml-1 opacity-75">({list.length})</span>
                       </button>
                     );
@@ -332,7 +329,7 @@ export function ShareHubModal({
                         {
                           mode: "day",
                           songs: activeDaySongs,
-                          title: formatJapaneseDate(activeDate),
+                          title: formatDateWithWeekday(activeDate, locale),
                           dateLabel: activeDate,
                           username: profile.username,
                         },
@@ -342,7 +339,7 @@ export function ShareHubModal({
                     className="liquid-cta flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold cursor-pointer"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    共有カードを作成
+                    {t("share.createShareCard")}
                   </button>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -356,12 +353,12 @@ export function ShareHubModal({
                       {copiedKey === "day" ? (
                         <>
                           <Check className="h-3.5 w-3.5 text-emerald-400" />
-                          コピー済
+                          {t("common.copiedShort")}
                         </>
                       ) : (
                         <>
                           <Link2 className="h-3.5 w-3.5" />
-                          URLコピー
+                          {t("share.copyUrlShort")}
                         </>
                       )}
                     </button>
@@ -371,7 +368,7 @@ export function ShareHubModal({
                       onClick={onClose}
                       className="liquid-pill flex items-center justify-center gap-1 rounded-xl py-2.5 text-xs font-semibold text-white transition"
                     >
-                      開く
+                      {t("common.open")}
                       <ExternalLink className="h-3.5 w-3.5" />
                     </Link>
                   </div>
@@ -408,10 +405,10 @@ export function ShareHubModal({
               </div>
               <div>
                 <div className="text-sm font-bold text-white">
-                  {monthLabel} のまとめカードを作成
+                  {t("share.createPeriodCard", { period: monthLabel })}
                 </div>
                 <div className="mt-0.5 text-xs text-zinc-400">
-                  {monthSongs.length}曲のジャケット3×3コラージュ＆統計カード
+                  {t("share.periodCardDesc", { count: monthSongs.length })}
                 </div>
               </div>
             </div>
@@ -426,7 +423,7 @@ export function ShareHubModal({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-bold text-white">
-                  公開マイリスト
+                  {t("share.publicListTitle")}
                 </div>
                 <div className="truncate text-xs text-zinc-400">
                   /u/{profile.username}
@@ -439,8 +436,10 @@ export function ShareHubModal({
                 type="button"
                 onClick={() =>
                   handleNativeUrlShare(
-                    `${profile.display_name || profile.username} の音楽ログ | Sounday`,
-                    "Sounday — 毎日の音楽ログ",
+                    t("share.publicShareTitle", {
+                      name: profile.display_name || profile.username,
+                    }),
+                    t("share.publicShareText"),
                     `/u/${profile.username}`
                   )
                 }
@@ -449,12 +448,12 @@ export function ShareHubModal({
                 {copiedKey === `/u/${profile.username}` ? (
                   <>
                     <Check className="h-3.5 w-3.5 text-emerald-400" />
-                    コピーしました
+                    {t("common.copied")}
                   </>
                 ) : (
                   <>
                     <Link2 className="h-3.5 w-3.5" />
-                    公開URLをシェア
+                    {t("share.sharePublicUrl")}
                   </>
                 )}
               </button>
@@ -464,7 +463,7 @@ export function ShareHubModal({
                 onClick={onClose}
                 className="liquid-pill flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold text-white transition"
               >
-                公開ページを見る
+                {t("share.viewPublicPage")}
                 <ExternalLink className="h-3.5 w-3.5" />
               </Link>
             </div>

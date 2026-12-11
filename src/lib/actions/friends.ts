@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getServerI18n } from "@/lib/i18n/server";
 import type { FavoriteSong, Profile, SongLog } from "@/types/song";
 import {
   REACTION_OPTIONS,
@@ -39,7 +40,8 @@ export async function getFriendsOverviewAction(): Promise<{
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   // 1. Fetch friendships involving current user
@@ -104,10 +106,11 @@ export async function getFriendsOverviewAction(): Promise<{
     profileMap.set(p.id, p);
   }
 
+  const { t } = await getServerI18n();
   const fallbackProfile = (id: string): Profile => ({
     id,
     username: "user",
-    display_name: "ふれんず",
+    display_name: t("common.friendFallback"),
     is_public: true,
     created_at: new Date().toISOString(),
   });
@@ -246,7 +249,8 @@ export async function searchUsersAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   const cleaned = query.trim().replace(/^@/, "");
@@ -281,11 +285,13 @@ export async function sendFriendRequestAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   if (targetUserId === user.id) {
-    return { error: "自分自身には申請できません" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.cannotRequestSelf") };
   }
 
   // Check if an existing friendship or inverse request exists
@@ -299,7 +305,8 @@ export async function sendFriendRequestAction(
 
   if (existing) {
     if (existing.status === "accepted") {
-      return { error: "すでにふれんずです" };
+      const { t } = await getServerI18n();
+      return { error: t("errors.alreadyFriends") };
     }
     // If the other user already requested us, auto-accept!
     if (existing.addressee_id === user.id) {
@@ -312,7 +319,8 @@ export async function sendFriendRequestAction(
       revalidatePath("/");
       return { status: "accepted" };
     }
-    return { error: "すでに申請中です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.alreadyRequested") };
   }
 
   const { error } = await supabase.from("friendships").insert({
@@ -343,7 +351,8 @@ export async function respondFriendRequestAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   if (accept) {
@@ -387,7 +396,8 @@ export async function sendRecommendationAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   // Enforce 1 recommendation per day (JST)
@@ -408,7 +418,8 @@ export async function sendRecommendationAction(
   }
 
   if ((sentTodayCount ?? 0) >= 1) {
-    return { error: "おすすめを贈れるのは1日1曲までです" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.dailyRecLimit") };
   }
 
   const { error } = await supabase.from("friend_recommendations").insert({
@@ -443,7 +454,8 @@ export async function markRecommendationReadAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   const { error } = await supabase
@@ -469,7 +481,8 @@ export async function deleteRecommendationAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   const { error } = await supabase
@@ -496,7 +509,8 @@ export async function toggleSongReactionAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   const { data: existing } = await supabase
@@ -539,7 +553,8 @@ export async function updateFavoriteSongAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   const { error } = await supabase

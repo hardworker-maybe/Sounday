@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getItunesCountryForLocale } from "@/lib/i18n/config";
+import { getServerLocale } from "@/lib/i18n/server";
 import type { ITunesTrack } from "@/types/song";
 
 interface ITunesRawResult {
@@ -31,9 +33,15 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const rawCountry = request.nextUrl.searchParams.get("country")?.trim().toUpperCase();
+    const country =
+      rawCountry && /^[A-Z]{2}$/.test(rawCountry)
+        ? rawCountry
+        : getItunesCountryForLocale(await getServerLocale());
+
     const url = `https://itunes.apple.com/search?term=${encodeURIComponent(
       q
-    )}&country=JP&media=music&entity=song&limit=${limit}`;
+    )}&country=${country}&media=music&entity=song&limit=${limit}`;
 
     const res = await fetch(url, {
       headers: {

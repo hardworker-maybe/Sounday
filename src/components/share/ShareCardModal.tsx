@@ -29,6 +29,7 @@ import {
   type ShareCardTheme,
 } from "@/lib/shareCardCanvas";
 import { useTheme } from "@/components/theme/ThemeProvider";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface ShareCardModalProps {
   payload: ShareCardPayload | null;
@@ -41,6 +42,7 @@ export function ShareCardModal({
   sharePath,
   onClose,
 }: ShareCardModalProps) {
+  const { t } = useI18n();
   const { themeId: appThemeId, resolvedFontId } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [theme, setTheme] = useState<ShareCardTheme>("replay");
@@ -77,8 +79,20 @@ export function ShareCardModal({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const shareText = useMemo(
-    () => (payload ? buildSnsShareText(payload) : ""),
-    [payload]
+    () =>
+      payload
+        ? buildSnsShareText(payload, {
+            hashtag: t("share.hashtag"),
+            postDayHeader: (title, count) =>
+              t("share.postDayHeader", { title, count }),
+            postPeriodHeader: (title) =>
+              t("share.postPeriodHeader", { title }),
+            postPeriodTotals: (songs, days) =>
+              t("share.postPeriodTotals", { songs, days }),
+            postAndMore: (count) => t("share.postAndMore", { count }),
+          })
+        : "",
+    [payload, t]
   );
 
   // Reset featuredSongId and sync default card theme with app theme whenever payload opens
@@ -152,6 +166,13 @@ export function ShareCardModal({
       showMemo,
       showWaveform,
       fontFamily: activeFontFamily,
+      labels: {
+        statSongs: t("share.canvasStatSongs"),
+        statSongsValue: (count) => t("share.canvasStatSongsValue", { count }),
+        statDays: t("share.canvasStatDays"),
+        statDaysValue: (count) => t("share.canvasStatDaysValue", { count }),
+        statAvg: t("share.canvasStatAvg"),
+      },
     })
       .catch((err) => {
         console.error("Failed to render share card:", err);
@@ -177,6 +198,7 @@ export function ShareCardModal({
     showMemo,
     showWaveform,
     resolvedFontId,
+    t,
   ]);
 
   if (!payload) return null;
@@ -234,7 +256,7 @@ export function ShareCardModal({
     link.download = getFileName();
     link.href = dataUrl;
     link.click();
-    setStatusMessage("PNG画像を保存しました!");
+    setStatusMessage(t("share.cardStatusPngSaved"));
     setTimeout(() => setStatusMessage(null), 2400);
   };
 
@@ -252,11 +274,9 @@ export function ShareCardModal({
       await navigator.clipboard.write([
         new ClipboardItem({ "image/png": blob }),
       ]);
-      flashCopied("image", "画像をクリップボードにコピーしました!");
+      flashCopied("image", t("share.cardStatusImageCopied"));
     } catch {
-      setStatusMessage(
-        "お使いのブラウザでは画像コピー非対応のため、PNG保存をご利用ください"
-      );
+      setStatusMessage(t("share.cardStatusImageCopyUnsupported"));
       setTimeout(() => setStatusMessage(null), 3200);
     }
   };
@@ -266,9 +286,9 @@ export function ShareCardModal({
     const textToCopy = fullUrl ? `${shareText}\n${fullUrl}` : shareText;
     try {
       await navigator.clipboard.writeText(textToCopy);
-      flashCopied("text", "SNS投稿用テキストをコピーしました!");
+      flashCopied("text", t("share.cardStatusTextCopied"));
     } catch {
-      window.prompt("テキストをコピーしてください:", textToCopy);
+      window.prompt(t("share.copyTextPrompt"), textToCopy);
     }
   };
 
@@ -277,9 +297,9 @@ export function ShareCardModal({
     if (!fullUrl) return;
     try {
       await navigator.clipboard.writeText(fullUrl);
-      flashCopied("url", "シェアURLをコピーしました!");
+      flashCopied("url", t("share.cardStatusUrlCopied"));
     } catch {
-      window.prompt("URLをコピーしてください:", fullUrl);
+      window.prompt(t("share.copyUrlPrompt"), fullUrl);
     }
   };
 
@@ -292,17 +312,57 @@ export function ShareCardModal({
     window.open(intent, "_blank", "noopener,noreferrer");
   };
 
+  const getLocalizedCardTheme = (
+    item: (typeof SHARE_CARD_THEMES)[number]
+  ): { name: string; desc: string } => {
+    switch (item.id) {
+      case "replay":
+        return { name: item.name, desc: t("share.styleAuraDesc") };
+      case "wrapped":
+        return { name: item.name, desc: t("share.stylePosterDesc") };
+      case "liquid":
+        return { name: item.name, desc: t("share.styleGlassDesc") };
+      case "poster":
+        return { name: item.name, desc: t("share.styleEditorialDesc") };
+      case "frosted":
+        return { name: item.name, desc: t("share.styleFrostedDesc") };
+      case "cafe":
+        return { name: item.name, desc: t("share.styleCreamDesc") };
+      case "soft_wave":
+        return { name: item.name, desc: t("share.styleRibbonDesc") };
+      case "receipt":
+        return { name: item.name, desc: t("share.styleReceiptDesc") };
+      case "vinyl":
+        return {
+          name: t("share.styleVinylName"),
+          desc: t("share.styleVinylDesc"),
+        };
+      case "game":
+        return {
+          name: t("share.styleRetroName"),
+          desc: t("share.styleRetroDesc"),
+        };
+      default:
+        return { name: item.name, desc: item.desc };
+    }
+  };
+
   const toggleItems = [
-    { key: "date", label: "日付", value: showDate, toggle: () => setShowDate((v) => !v) },
+    {
+      key: "date",
+      label: t("share.cardToggleDate"),
+      value: showDate,
+      toggle: () => setShowDate((v) => !v),
+    },
     {
       key: "username",
-      label: "ユーザー名",
+      label: t("share.cardToggleUsername"),
       value: showUsername,
       toggle: () => setShowUsername((v) => !v),
     },
     {
       key: "rating",
-      label: "★評価",
+      label: t("share.cardToggleRating"),
       value: showRating,
       toggle: () => setShowRating((v) => !v),
     },
@@ -310,7 +370,7 @@ export function ShareCardModal({
       ? [
           {
             key: "memo",
-            label: "感想メモ",
+            label: t("share.cardToggleMemo"),
             value: showMemo,
             toggle: () => setShowMemo((v) => !v),
           },
@@ -320,7 +380,7 @@ export function ShareCardModal({
       ? [
           {
             key: "waveform",
-            label: "波形",
+            label: t("share.cardToggleWave"),
             value: showWaveform,
             toggle: () => setShowWaveform((v) => !v),
           },
@@ -357,7 +417,7 @@ export function ShareCardModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="閉じる"
+            aria-label={t("common.close")}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/80 transition hover:bg-white/20 hover:text-white cursor-pointer"
           >
             <X className="h-5 w-5" />
@@ -368,7 +428,7 @@ export function ShareCardModal({
         <button
           type="button"
           onClick={onClose}
-          aria-label="閉じる"
+          aria-label={t("common.close")}
           className="absolute top-4 right-4 z-20 hidden h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white/80 backdrop-blur-md transition hover:bg-black/75 hover:text-white cursor-pointer lg:flex"
         >
           <X className="h-5 w-5" />
@@ -386,7 +446,7 @@ export function ShareCardModal({
               <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/40 backdrop-blur-xs">
                 <div className="inline-flex items-center gap-2 rounded-full bg-black/75 px-3.5 py-1.5 text-xs font-semibold text-white">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-400" />
-                  生成中...
+                  {t("share.cardGenerating")}
                 </div>
               </div>
             )}
@@ -403,56 +463,62 @@ export function ShareCardModal({
                 SHARE CARD STUDIO
               </div>
               <h2 className="mt-2 text-lg font-bold text-white">
-                共有カードをカスタム
+                {t("share.cardCustomTitle")}
               </h2>
             </div>
 
             {/* 1. Card Style Picker (5 Styles) */}
             <div>
               <label className="mb-1.5 block text-[11px] font-semibold tracking-wider text-white/55 uppercase">
-                カードスタイル
+                {t("share.cardStyleHeading")}
               </label>
               <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-2 lg:overflow-visible">
-                {SHARE_CARD_THEMES.filter((t) => t.category === "common").map((t) => {
-                  const active = theme === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setTheme(t.id)}
-                      className={`flex shrink-0 items-center gap-2 rounded-2xl border p-2 text-left transition cursor-pointer ${
-                        active
-                          ? "liquid-pill-active shadow-md"
-                          : "border-white/12 bg-white/[0.04] text-white/75 hover:bg-white/[0.09]"
-                      }`}
-                    >
-                      <span
-                        className={`h-7 w-7 shrink-0 rounded-xl bg-gradient-to-br ${t.swatch} ring-1 ring-black/15`}
-                      />
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-bold">
-                          {t.name}
+                {SHARE_CARD_THEMES.filter((item) => item.category === "common").map(
+                  (item) => {
+                    const active = theme === item.id;
+                    const localized = getLocalizedCardTheme(item);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setTheme(item.id)}
+                        className={`flex shrink-0 items-center gap-2 rounded-2xl border p-2 text-left transition cursor-pointer ${
+                          active
+                            ? "liquid-pill-active shadow-md"
+                            : "border-white/12 bg-white/[0.04] text-white/75 hover:bg-white/[0.09]"
+                        }`}
+                      >
+                        <span
+                          className={`h-7 w-7 shrink-0 rounded-xl bg-gradient-to-br ${item.swatch} ring-1 ring-black/15`}
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-bold">
+                            {localized.name}
+                          </div>
+                          <div className="hidden truncate text-[10px] opacity-65 sm:block">
+                            {localized.desc}
+                          </div>
                         </div>
-                        <div className="hidden truncate text-[10px] opacity-65 sm:block">
-                          {t.desc}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  }
+                )}
               </div>
 
               <div className="mt-2.5 mb-1.5 text-[10px] font-semibold tracking-wider text-white/45 uppercase">
-                スペシャル形式
+                {t("share.cardSpecialHeading")}
               </div>
               <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible">
-                {SHARE_CARD_THEMES.filter((t) => t.category === "special").map((t) => {
-                  const active = theme === t.id;
+                {SHARE_CARD_THEMES.filter(
+                  (item) => item.category === "special"
+                ).map((item) => {
+                  const active = theme === item.id;
+                  const localized = getLocalizedCardTheme(item);
                   return (
                     <button
-                      key={t.id}
+                      key={item.id}
                       type="button"
-                      onClick={() => setTheme(t.id)}
+                      onClick={() => setTheme(item.id)}
                       className={`flex shrink-0 items-center gap-2 rounded-2xl border p-2 text-left transition cursor-pointer ${
                         active
                           ? "liquid-pill-active shadow-md"
@@ -460,11 +526,11 @@ export function ShareCardModal({
                       }`}
                     >
                       <span
-                        className={`h-6 w-6 shrink-0 rounded-lg bg-gradient-to-br ${t.swatch} ring-1 ring-black/15`}
+                        className={`h-6 w-6 shrink-0 rounded-lg bg-gradient-to-br ${item.swatch} ring-1 ring-black/15`}
                       />
                       <div className="min-w-0">
                         <div className="truncate text-xs font-bold">
-                          {t.name}
+                          {localized.name}
                         </div>
                       </div>
                     </button>
@@ -476,7 +542,7 @@ export function ShareCardModal({
             {/* 2. Aspect Ratio Picker (9:16 Story / 4:5 Post / 16:9 Wide) */}
             <div>
               <label className="mb-1.5 block text-[11px] font-semibold tracking-wider text-white/55 uppercase">
-                サイズ
+                {t("share.cardSizeHeading")}
               </label>
               <div className="grid grid-cols-3 gap-1.5">
                 <button
@@ -524,8 +590,8 @@ export function ShareCardModal({
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <label className="block text-[11px] font-semibold tracking-wider text-white/55 uppercase">
                     {singleOnly
-                      ? "表示する1曲を選択"
-                      : "メインジャケット（推し曲を選択）"}
+                      ? t("share.cardPickSingle")
+                      : t("share.cardPickFeatured")}
                   </label>
                   <button
                     type="button"
@@ -536,7 +602,9 @@ export function ShareCardModal({
                         : "bg-white/10 text-white/65 hover:bg-white/15"
                     }`}
                   >
-                    {singleOnly ? "✓ 1曲だけ表示中" : "1曲だけにする"}
+                    {singleOnly
+                      ? t("share.cardSingleOnlyActive")
+                      : t("share.cardSingleOnlyToggle")}
                   </button>
                 </div>
                 <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
@@ -582,7 +650,7 @@ export function ShareCardModal({
             <div>
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
                 <span className="text-[11px] font-semibold tracking-wider text-white/55 uppercase">
-                  表示カスタマイズ
+                  {t("share.cardCustomizeHeading")}
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
@@ -595,7 +663,11 @@ export function ShareCardModal({
                     }`}
                   >
                     <Type className="h-3 w-3" />
-                    フォント: {useThemeFont ? "テーマ" : "通常"}
+                    {t("share.cardFontLabel", {
+                      mode: useThemeFont
+                        ? t("share.cardFontTheme")
+                        : t("share.cardFontDefault"),
+                    })}
                   </button>
                   {theme !== "receipt" && (
                     <button
@@ -608,7 +680,9 @@ export function ShareCardModal({
                       }`}
                     >
                       <Palette className="h-3 w-3" />
-                      ジャケ色抽出 {useAutoColor ? "ON" : "OFF"}
+                      {t("share.cardAutoColor", {
+                        state: useAutoColor ? "ON" : "OFF",
+                      })}
                     </button>
                   )}
                 </div>
@@ -642,7 +716,7 @@ export function ShareCardModal({
                   className="liquid-cta flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-bold text-white disabled:opacity-50 cursor-pointer"
                 >
                   <Share2 className="h-4 w-4" />
-                  SNS・アプリで画像を共有
+                  {t("share.cardNativeShare")}
                 </button>
               )}
 
@@ -658,7 +732,7 @@ export function ShareCardModal({
                   }`}
                 >
                   <Download className="h-4 w-4" />
-                  PNG保存
+                  {t("share.cardSavePng")}
                 </button>
 
                 <button
@@ -672,12 +746,12 @@ export function ShareCardModal({
                   {copiedState === "image" ? (
                     <>
                       <Check className="h-4 w-4 text-emerald-400" />
-                      コピー済!
+                      {t("common.copiedShort")}
                     </>
                   ) : (
                     <>
                       <ImageIcon className="h-4 w-4" />
-                      画像をコピー
+                      {t("share.cardCopyImage")}
                     </>
                   )}
                 </button>
@@ -697,7 +771,7 @@ export function ShareCardModal({
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
-                  投稿テキスト
+                  {t("share.cardPostText")}
                 </button>
 
                 <button
@@ -706,7 +780,7 @@ export function ShareCardModal({
                   className="liquid-pill flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-white cursor-pointer"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
-                  X でポスト
+                  {t("share.cardPostX")}
                 </button>
               </div>
 
@@ -722,13 +796,13 @@ export function ShareCardModal({
                     ) : (
                       <Link2 className="h-3.5 w-3.5" />
                     )}
-                    シェアURLをコピー
+                    {t("share.cardCopyShareUrl")}
                   </button>
                   <Link
                     href={sharePath}
                     className="liquid-pill inline-flex items-center justify-center gap-1 rounded-full px-3.5 py-2 text-xs font-medium text-white/90"
                   >
-                    開く
+                    {t("common.open")}
                     <ExternalLink className="h-3 w-3" />
                   </Link>
                 </div>

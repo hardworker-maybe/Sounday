@@ -58,6 +58,8 @@ import {
   recToPlayableSong,
 } from "./ReceivedRecommendationsModal";
 import { FriendProfileModal } from "./FriendProfileModal";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { formatDateWithWeekday, formatShortMonthDay } from "@/lib/i18n/format";
 
 type FriendsSubTab = "feed" | "manage";
 
@@ -104,6 +106,18 @@ export function FriendsView({
   onShowToast,
   onBadgeCountChange,
 }: FriendsViewProps) {
+  const { locale, t } = useI18n();
+  const formatDayLabel = useCallback(
+    (isoDate: string) =>
+      locale === "ja"
+        ? formatJapaneseDate(isoDate)
+        : formatShortMonthDay(isoDate, locale),
+    [locale]
+  );
+  const formatDayTitle = useCallback(
+    (isoDate: string) => formatDateWithWeekday(isoDate, locale),
+    [locale]
+  );
   const [subTab, setSubTab] = useState<FriendsSubTab>("feed");
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
@@ -363,9 +377,9 @@ export function FriendsView({
           return;
         }
       }
-      onShowToast("試聴音源が見つかりませんでした");
+      onShowToast(t("friends.toastNoPreview"));
     } catch {
-      onShowToast("試聴の読み込みに失敗しました");
+      onShowToast(t("friends.toastPreviewFailed"));
     } finally {
       setResolvingPreviewId(null);
     }
@@ -376,11 +390,11 @@ export function FriendsView({
     const fallback = data.friendSongs.filter((s) => Boolean(s.preview_url));
     const queue = playable.length > 0 ? playable : fallback;
     if (queue.length === 0) {
-      onShowToast("試聴できる曲がまだありません");
+      onShowToast(t("friends.toastNoPlayable"));
       return;
     }
     onPlayExternalSong(queue[0], queue);
-    onShowToast(`ラジオ再生（${queue.length}曲）`);
+    onShowToast(t("friends.toastRadioStarted", { count: queue.length }));
   };
 
   const handleToggleReaction = async (
@@ -410,7 +424,7 @@ export function FriendsView({
     if (mode === "supabase") {
       const res = await toggleSongReactionAction(songId, emoji);
       if (res.error) {
-        onShowToast(`エラー: ${res.error}`);
+        onShowToast(t("friends.toastError", { error: res.error }));
         loadOverview();
       }
     }
@@ -436,7 +450,7 @@ export function FriendsView({
       external_url: item.external_url,
       rating: null,
       tags: item.tags?.slice(0, 3) ?? [],
-      memo: `${sourceName}さんから`,
+      memo: t("friends.fromFriendMemo", { name: sourceName }),
       bpm: null,
       musical_key: null,
       is_public: true,
@@ -488,7 +502,11 @@ export function FriendsView({
           ...prev.outgoingRequests,
         ],
       }));
-      onShowToast(`${target.display_name || target.username}さんに申請しました`);
+      onShowToast(
+        t("friends.toastRequested", {
+          name: target.display_name || target.username,
+        })
+      );
       return;
     }
 
@@ -499,8 +517,8 @@ export function FriendsView({
     }
     onShowToast(
       res.status === "accepted"
-        ? "ふれんずになりました！"
-        : "申請を送りました"
+        ? t("friends.toastNowFriends")
+        : t("friends.toastRequestSent")
     );
     await loadOverview();
   };
@@ -526,7 +544,9 @@ export function FriendsView({
               : prev.friends,
         };
       });
-      onShowToast(accept ? "承認しました！" : "取り消しました");
+      onShowToast(
+        accept ? t("friends.toastApproved") : t("friends.toastCancelled")
+      );
       return;
     }
 
@@ -535,7 +555,9 @@ export function FriendsView({
       onShowToast(res.error);
       return;
     }
-    onShowToast(accept ? "承認しました！" : "削除しました");
+    onShowToast(
+      accept ? t("friends.toastApproved") : t("friends.toastRemoved")
+    );
     await loadOverview();
   };
 
@@ -545,7 +567,7 @@ export function FriendsView({
         ...prev,
         friends: prev.friends.filter((f) => f.id !== friendshipId),
       }));
-      onShowToast(`${name}さんを解除しました`);
+      onShowToast(t("friends.toastUnfriended", { name }));
       return;
     }
 
@@ -554,13 +576,13 @@ export function FriendsView({
       onShowToast(res.error);
       return;
     }
-    onShowToast(`${name}さんを解除しました`);
+    onShowToast(t("friends.toastUnfriended", { name }));
     await loadOverview();
   };
 
   const handleSendRecommendation = async (input: FriendRecommendationInput) => {
     if (hasSentRecommendationToday) {
-      throw new Error("おすすめを贈れるのは1日1曲までです");
+      throw new Error(t("friends.toastDailyLimit"));
     }
 
     if (mode === "local") {
@@ -587,13 +609,13 @@ export function FriendsView({
         ...prev,
         sentRecommendations: [created, ...prev.sentRecommendations],
       }));
-      onShowToast("おすすめを贈りました");
+      onShowToast(t("friends.toastRecSent"));
       return;
     }
 
     const res = await sendRecommendationAction(input);
     if (res.error) throw new Error(res.error);
-    onShowToast("おすすめを贈りました");
+    onShowToast(t("friends.toastRecSent"));
     await loadOverview();
   };
 
@@ -622,7 +644,7 @@ export function FriendsView({
     if (mode === "supabase") {
       await deleteRecommendationAction(recId);
     }
-    onShowToast("削除しました");
+    onShowToast(t("friends.toastRemoved"));
   };
 
   const handleCopyInvite = async () => {
@@ -632,7 +654,9 @@ export function FriendsView({
         : `/u/${currentProfile.username}`;
     try {
       await navigator.clipboard.writeText(url);
-      onShowToast(`コピーしました（@${currentProfile.username}）`);
+      onShowToast(
+        t("friends.toastCopiedId", { username: currentProfile.username })
+      );
     } catch {
       onShowToast(`@${currentProfile.username}`);
     }
@@ -653,14 +677,14 @@ export function FriendsView({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-extrabold tracking-tight text-white">
-              ふれんず
+              {t("friends.title")}
             </h2>
             {mode === "local" && isSupabaseReady && (
               <Link
                 href="/login"
                 className="rounded-full bg-white/12 px-2.5 py-0.5 text-[11px] font-semibold text-white/80 hover:bg-white/20"
               >
-                デモ・ログイン
+                {t("friends.demoLogin")}
               </Link>
             )}
           </div>
@@ -669,20 +693,20 @@ export function FriendsView({
             type="button"
             onClick={handleStartFriendsRadio}
             className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-white transition active:scale-95 cursor-pointer"
-            title="ふれんずの曲を連続試聴"
+            title={t("friends.radioTitle")}
           >
             <Radio className="h-3.5 w-3.5 text-rose-300" />
-            ラジオ
+            {t("friends.radioButton")}
           </button>
         </div>
 
         {data.schemaNotReady && (
           <p className="rounded-xl bg-amber-500/15 px-3 py-2 text-[11px] text-amber-100 ring-1 ring-amber-400/35">
-            Supabase で{" "}
+            {t("friends.schemaNoticePrefix")}{" "}
             <code className="rounded bg-black/30 px-1">
               002_friends_schema.sql
             </code>{" "}
-            を実行すると有効になります。
+            {t("friends.schemaNoticeSuffix")}
           </p>
         )}
 
@@ -698,7 +722,7 @@ export function FriendsView({
             }`}
           >
             <Disc3 className="h-3.5 w-3.5" />
-            <span>きろく</span>
+            <span>{t("friends.tabFeed")}</span>
           </button>
 
           <button
@@ -711,7 +735,7 @@ export function FriendsView({
             }`}
           >
             <Users className="h-3.5 w-3.5" />
-            <span>一覧</span>
+            <span>{t("friends.tabList")}</span>
             {totalBadge > 0 && (
               <span className="rounded-full bg-rose-500 px-1.5 py-0.2 text-[10px] font-bold text-white tabular-nums">
                 {totalBadge}
@@ -733,7 +757,7 @@ export function FriendsView({
             onClick={loadOverview}
             className="liquid-pill mt-3 rounded-full px-4 py-1.5 text-xs font-semibold text-white cursor-pointer"
           >
-            再読み込み
+            {t("common.retry")}
           </button>
         </div>
       ) : (
@@ -751,11 +775,13 @@ export function FriendsView({
                     prevRecordedDate && setSelectedDate(prevRecordedDate)
                   }
                   disabled={!prevRecordedDate}
-                  aria-label="前の記録日"
+                  aria-label={t("songs.prevRecordedDateAria")}
                   title={
                     prevRecordedDate
-                      ? `${formatJapaneseDate(prevRecordedDate)}へ`
-                      : "これより前の記録はありません"
+                      ? t("songs.prevRecordedDateTitle", {
+                          date: formatDayTitle(prevRecordedDate),
+                        })
+                      : t("songs.noEarlierRecords")
                   }
                   className="liquid-pill flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                 >
@@ -765,7 +791,7 @@ export function FriendsView({
                 <button
                   type="button"
                   onClick={() => setIsCalendarOpen(true)}
-                  aria-label="カレンダーから日付を選択"
+                  aria-label={t("songs.pickDateFromCalendarAria")}
                   className="liquid-pill group flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-white transition active:scale-[0.98] cursor-pointer sm:flex-none sm:gap-2 sm:px-4"
                 >
                   <CalendarDays className="h-3.5 w-3.5 shrink-0 text-rose-300" />
@@ -775,10 +801,12 @@ export function FriendsView({
                     </span>
                   )}
                   <span className="whitespace-nowrap text-[clamp(12px,3.6vw,15px)] font-bold tracking-tight text-white tabular-nums">
-                    {formatJapaneseDate(selectedDate)}
+                    {formatDayLabel(selectedDate)}
                   </span>
                   <span className="shrink-0 whitespace-nowrap rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white/90 tabular-nums">
-                    {filteredFeedSongs.length}曲
+                    {t("common.songsUnit", {
+                      count: filteredFeedSongs.length,
+                    })}
                   </span>
                   <ChevronDown className="h-3.5 w-3.5 shrink-0 text-white/55 transition group-hover:translate-y-0.5 group-hover:text-white" />
                 </button>
@@ -789,11 +817,13 @@ export function FriendsView({
                     nextRecordedDate && setSelectedDate(nextRecordedDate)
                   }
                   disabled={!nextRecordedDate}
-                  aria-label="次の記録日"
+                  aria-label={t("songs.nextRecordedDateAria")}
                   title={
                     nextRecordedDate
-                      ? `${formatJapaneseDate(nextRecordedDate)}へ`
-                      : "これより新しい記録はありません"
+                      ? t("songs.nextRecordedDateTitle", {
+                          date: formatDayTitle(nextRecordedDate),
+                        })
+                      : t("songs.noNewerRecords")
                   }
                   className="liquid-pill flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                 >
@@ -807,8 +837,8 @@ export function FriendsView({
                   <Disc3 className="h-9 w-9 text-white/35" />
                   <p className="mt-2.5 text-xs font-semibold text-white/75">
                     {data.friends.length === 0
-                      ? "ふれんずを追加しよう"
-                      : "この日の曲はありません"}
+                      ? t("friends.emptyNoFriends")
+                      : t("friends.emptyNoDaySongs")}
                   </p>
                   {data.friends.length === 0 && (
                     <button
@@ -817,7 +847,7 @@ export function FriendsView({
                       className="liquid-cta mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold text-white cursor-pointer"
                     >
                       <UserPlus className="h-3.5 w-3.5" />
-                      追加する
+                      {t("friends.addFriendButton")}
                     </button>
                   )}
                 </div>
@@ -871,7 +901,9 @@ export function FriendsView({
                             onClick={() =>
                               handlePlaySong(song, filteredFeedSongs)
                             }
-                            aria-label={isPlaying ? "一時停止" : "試聴"}
+                            aria-label={
+                              isPlaying ? t("common.pause") : t("common.preview")
+                            }
                             className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/15 cursor-pointer"
                           >
                             {song.artwork_url ? (
@@ -886,6 +918,7 @@ export function FriendsView({
                               </div>
                             )}
                             <span
+                              data-keep-light-text
                               className={`absolute inset-0 flex items-center justify-center bg-black/40 transition ${
                                 isPlaying || isResolving
                                   ? "opacity-100"
@@ -929,7 +962,7 @@ export function FriendsView({
                             }`}
                           >
                             <Headphones className="h-3.5 w-3.5" />
-                            <span>聴いたよ</span>
+                            <span>{t("friends.reactionListened")}</span>
                             {listenedCount > 0 && (
                               <span className="tabular-nums">
                                 {listenedCount}
@@ -943,7 +976,7 @@ export function FriendsView({
                             className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-white/90 transition hover:bg-white/20 active:scale-95 cursor-pointer"
                           >
                             <Plus className="h-3 w-3" />
-                            記録
+                            {t("friends.logButton")}
                           </button>
                         </div>
                       </article>
@@ -957,7 +990,7 @@ export function FriendsView({
                 <section className="space-y-2 pt-1">
                   <div className="flex items-center gap-1.5 px-1 text-xs font-bold text-white/75">
                     <Sparkles className="h-3.5 w-3.5 text-rose-300" />
-                    みんなの★4〜5
+                    {t("friends.everyoneTopRated")}
                   </div>
                   <div className="flex gap-2.5 overflow-x-auto pb-1">
                     {friendTopPicks.map((song) => {
@@ -985,6 +1018,7 @@ export function FriendsView({
                               </div>
                             )}
                             <span
+                              data-keep-light-text
                               className={`absolute inset-0 flex items-center justify-center bg-black/35 transition ${
                                 isPlaying
                                   ? "opacity-100"
@@ -1038,7 +1072,7 @@ export function FriendsView({
                           setSearchResults([]);
                         }
                       }}
-                      placeholder="@ID でふれんず検索"
+                      placeholder={t("friends.searchPlaceholder")}
                       className="w-full rounded-full bg-white/10 py-2 pr-8 pl-9 text-xs text-white placeholder-white/45 outline-none ring-1 ring-white/15 focus:ring-rose-400/60"
                     />
                     {isSearchingUsers && (
@@ -1049,10 +1083,12 @@ export function FriendsView({
                     type="button"
                     onClick={handleCopyInvite}
                     className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/12 px-3 py-2 text-[11px] font-semibold text-white/90 hover:bg-white/20 cursor-pointer"
-                    title={`@${currentProfile.username} をコピー`}
+                    title={t("friends.copyIdTitle", {
+                      username: currentProfile.username,
+                    })}
                   >
                     <Copy className="h-3 w-3" />
-                    IDコピー
+                    {t("friends.copyIdButton")}
                   </button>
                 </div>
 
@@ -1086,7 +1122,7 @@ export function FriendsView({
                             </span>
                           ) : rel === "outgoing" ? (
                             <span className="text-[11px] text-white/55">
-                              申請中
+                              {t("friends.pendingStatus")}
                             </span>
                           ) : (
                             <button
@@ -1094,7 +1130,9 @@ export function FriendsView({
                               onClick={() => handleSendFriendRequest(user)}
                               className="liquid-cta rounded-full px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
                             >
-                              {rel === "incoming" ? "承認" : "申請"}
+                              {rel === "incoming"
+                                ? t("friends.acceptButton")
+                                : t("friends.requestButton")}
                             </button>
                           )}
                         </div>
@@ -1108,7 +1146,9 @@ export function FriendsView({
               {data.incomingRequests.length > 0 && (
                 <section className="liquid-glass space-y-2 rounded-[24px] p-3.5 ring-1 ring-rose-400/35">
                   <div className="text-[11px] font-bold text-rose-200">
-                    届いた申請 ({data.incomingRequests.length})
+                    {t("friends.incomingRequests", {
+                      count: data.incomingRequests.length,
+                    })}
                   </div>
                   {data.incomingRequests.map((req) => (
                     <div
@@ -1131,13 +1171,13 @@ export function FriendsView({
                           className="liquid-cta inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
                         >
                           <Check className="h-3 w-3" />
-                          承認
+                          {t("friends.acceptButton")}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleRespondRequest(req.id, false)}
                           className="rounded-full bg-white/10 p-1 text-white/70 hover:bg-white/20 cursor-pointer"
-                          aria-label="辞退"
+                          aria-label={t("friends.declineAria")}
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -1151,7 +1191,9 @@ export function FriendsView({
               {data.outgoingRequests.length > 0 && (
                 <section className="liquid-glass space-y-2 rounded-[24px] p-3.5">
                   <div className="text-[11px] font-bold text-white/55">
-                    申請中 ({data.outgoingRequests.length})
+                    {t("friends.outgoingRequests", {
+                      count: data.outgoingRequests.length,
+                    })}
                   </div>
                   {data.outgoingRequests.map((req) => (
                     <div
@@ -1166,7 +1208,7 @@ export function FriendsView({
                         onClick={() => handleRespondRequest(req.id, false)}
                         className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-white/70 hover:bg-white/18 cursor-pointer"
                       >
-                        取消
+                        {t("friends.cancelRequestButton")}
                       </button>
                     </div>
                   ))}
@@ -1196,7 +1238,7 @@ export function FriendsView({
                         <button
                           type="button"
                           onClick={() => setProfileModalFriendshipId(item.id)}
-                          title={`${name}さんのプロフィールを見る`}
+                          title={t("friends.viewProfileTitle", { name })}
                           className="group flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
                         >
                           <ProfileAvatar
@@ -1230,8 +1272,10 @@ export function FriendsView({
                                 setReceivedModalFriendId(f.id);
                                 setIsReceivedModalOpen(true);
                               }}
-                              title={`${name}さんから届いた曲を見る`}
-                              aria-label={`${name}さんから届いた曲を見る`}
+                              title={t("friends.viewReceivedTitle", { name })}
+                              aria-label={t("friends.viewReceivedTitle", {
+                                name,
+                              })}
                               className={`relative rounded-full p-2 transition cursor-pointer ${
                                 unreadFromFriend > 0
                                   ? "bg-rose-500/25 text-rose-200 ring-1 ring-rose-400/50 hover:bg-rose-500/35"
@@ -1255,9 +1299,7 @@ export function FriendsView({
                             type="button"
                             onClick={() => {
                               if (hasSentRecommendationToday) {
-                                onShowToast(
-                                  "おすすめを贈れるのは1日1曲までです"
-                                );
+                                onShowToast(t("friends.toastDailyLimit"));
                                 return;
                               }
                               setRecTargetFriendId(f.id);
@@ -1265,10 +1307,10 @@ export function FriendsView({
                             }}
                             title={
                               hasSentRecommendationToday
-                                ? "本日は送信済み（1日1曲まで）"
-                                : "おすすめを贈る（1日1曲まで）"
+                                ? t("friends.sentTodayLimitTitle")
+                                : t("friends.sendRecTitle")
                             }
-                            aria-label="おすすめを贈る"
+                            aria-label={t("friends.sendRecAria")}
                             className={`rounded-full p-2 transition cursor-pointer ${
                               hasSentRecommendationToday
                                 ? "bg-white/6 text-white/30"
@@ -1301,14 +1343,15 @@ export function FriendsView({
         isOpen={isReceivedModalOpen}
         titleLabel={
           receivedModalFriendId
-            ? `${
-                data.friends.find((f) => f.friend.id === receivedModalFriendId)
-                  ?.friend.display_name ||
-                data.friends.find((f) => f.friend.id === receivedModalFriendId)
-                  ?.friend.username ||
-                "ふれんず"
-              }さんから送られた曲`
-            : "送られた曲"
+            ? t("friends.receivedFromTitle", {
+                name:
+                  data.friends.find((f) => f.friend.id === receivedModalFriendId)
+                    ?.friend.display_name ||
+                  data.friends.find((f) => f.friend.id === receivedModalFriendId)
+                    ?.friend.username ||
+                  t("common.friendFallback"),
+              })
+            : t("friends.receivedDefaultTitle")
         }
         recommendations={
           receivedModalFriendId
@@ -1356,12 +1399,14 @@ export function FriendsView({
             onAddToLog={(song) =>
               handleAddToMyLog(
                 song,
-                activeFriend?.display_name || activeFriend?.username || "ふれんず"
+                activeFriend?.display_name ||
+                  activeFriend?.username ||
+                  t("common.friendFallback")
               )
             }
             onOpenRecommend={(friendId) => {
               if (hasSentRecommendationToday) {
-                onShowToast("おすすめを贈れるのは1日1曲までです");
+                onShowToast(t("friends.toastDailyLimit"));
                 return;
               }
               setRecTargetFriendId(friendId);
