@@ -1,8 +1,18 @@
+export interface FavoriteSong {
+  title: string;
+  artist: string | null;
+  artwork_url: string | null;
+  preview_url: string | null;
+  external_url: string | null;
+  use_as_avatar?: boolean;
+}
+
 export interface Profile {
   id: string;
   username: string;
   display_name: string | null;
   is_public: boolean;
+  favorite_song?: FavoriteSong | null;
   created_at: string;
 }
 

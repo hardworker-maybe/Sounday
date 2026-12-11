@@ -160,7 +160,7 @@ export function RecommendationsSection({
         <div>
           <div className="inline-flex items-center gap-1.5 text-sm font-bold text-white">
             <Sparkles className="h-4 w-4 text-rose-300" />
-            あなたへのおすすめ（未聴ピックアップ）
+            Discover
           </div>
           <p className="mt-0.5 text-xs text-white/55">
             これまでの記録傾向から、まだ聴いていない曲をサジェストします

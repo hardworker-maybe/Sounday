@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { SEED_SONGS } from "@/data/seedSongs";
 import { ShareDayView } from "@/components/share/ShareDayView";
 import type { SongLog } from "@/types/song";
 
@@ -24,7 +23,7 @@ async function fetchDaySongs(date: string): Promise<SongLog[]> {
       if (data && data.length > 0) return data as SongLog[];
     }
   }
-  return SEED_SONGS.filter((s) => s.listened_date === date && s.is_public);
+  return [];
 }
 
 export async function generateMetadata({
@@ -32,7 +31,7 @@ export async function generateMetadata({
 }: ShareDayPageProps): Promise<Metadata> {
   const { date } = await params;
   const songs = await fetchDaySongs(date);
-  const title = `${date} に聴いた曲（${songs.length}曲） | 新しく聞いた曲☆`;
+  const title = `${date} に聴いた曲（${songs.length}曲） | Sounday`;
   const description =
     songs.length > 0
       ? songs.map((s) => s.title).join(" / ")

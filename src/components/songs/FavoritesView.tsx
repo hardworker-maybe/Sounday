@@ -42,7 +42,7 @@ export function FavoritesView({
           <div className="flex items-center gap-2">
             <Star className="h-5 w-5 fill-amber-300 text-amber-300" />
             <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
-              お気に入り（★4〜5）
+              Best（★4〜5）
             </h2>
             <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white/90 tabular-nums">
               {favorites.length}曲
@@ -60,7 +60,7 @@ export function FavoritesView({
             className="liquid-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white cursor-pointer"
           >
             <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />
-            30秒ダイジェスト連続試聴
+            30秒メドレー再生
           </button>
         )}
       </section>

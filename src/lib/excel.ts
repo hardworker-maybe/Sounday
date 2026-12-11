@@ -157,5 +157,5 @@ export function exportSongsToExcel(songs: SongLog[]) {
     XLSX.utils.book_append_sheet(workbook, sheet, "Songs");
   }
 
-  XLSX.writeFile(workbook, "新しく聞いた曲☆_export.xlsx");
+  XLSX.writeFile(workbook, "Sounday_export.xlsx");
 }

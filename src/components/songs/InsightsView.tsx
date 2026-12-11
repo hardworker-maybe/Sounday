@@ -149,7 +149,7 @@ export function InsightsView({
       <section className="liquid-glass-strong flex flex-wrap items-center justify-between gap-3 rounded-[26px] p-4 sm:p-5">
         <div>
           <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
-            インサイト・振り返り
+            Recap
           </h2>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <button
@@ -273,7 +273,7 @@ export function InsightsView({
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white ring-1 ring-white/20">
                   <Sparkles className="h-3 w-3 text-rose-300" />
-                  ランダム再発見
+                  Playback
                 </span>
                 <button
                   type="button"
@@ -281,7 +281,7 @@ export function InsightsView({
                   className="liquid-pill inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold text-white transition active:scale-95 cursor-pointer"
                 >
                   <Shuffle className="h-3 w-3" />
-                  別の曲を引く
+                  シャッフル
                 </button>
               </div>
 
@@ -401,7 +401,7 @@ export function InsightsView({
             <div>
               <div className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-white/80">
                 <Hash className="h-3.5 w-3.5 text-fuchsia-300" />
-                よく使うタグ
+                ムード＆ジャンルタグ
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {topTags.map(([tag, count]) => (

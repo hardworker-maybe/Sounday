@@ -100,7 +100,7 @@ export function FloatingMiniPlayer({
   if (!song || !song.preview_url) return null;
 
   return (
-    <div className="fixed inset-x-0 bottom-[78px] z-40 px-3 lg:bottom-5 lg:left-[264px] lg:right-0">
+    <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+78px)] z-40 px-3 lg:bottom-5 lg:left-[264px] lg:right-0">
       <audio ref={audioRef} preload="none" />
 
       <div className="liquid-glass-strong relative mx-auto max-w-xl overflow-hidden rounded-full px-2.5 py-2 pr-3 shadow-2xl">

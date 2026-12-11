@@ -96,7 +96,7 @@ export function ShareSongCard({ songId, initialSong }: ShareSongCardProps) {
             className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            新しく聞いた曲☆
+            Sounday
           </Link>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -110,7 +110,7 @@ export function ShareSongCard({ songId, initialSong }: ShareSongCardProps) {
                   dateLabel: song.listened_date,
                 })
               }
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-fuchsia-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-md shadow-rose-500/20 transition hover:brightness-110 cursor-pointer sm:flex-none sm:py-2"
+              className="liquid-cta inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold cursor-pointer sm:flex-none sm:py-2"
             >
               <Sparkles className="h-3.5 w-3.5" />
               共有カード生成
@@ -118,7 +118,7 @@ export function ShareSongCard({ songId, initialSong }: ShareSongCardProps) {
             <ShareButton
               path={`/share/${song.id}`}
               label="URLコピー"
-              shareText={`新しく聞いた曲☆ 「${song.title}」${
+              shareText={`Sounday 「${song.title}」${
                 song.artist ? ` - ${song.artist}` : ""
               }`}
               showXShare={true}

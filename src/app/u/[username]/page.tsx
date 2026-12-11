@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { DEMO_PROFILE, SEED_SONGS } from "@/data/seedSongs";
 import { SongList } from "@/components/songs/SongList";
 import type { Profile, SongLog } from "@/types/song";
 
@@ -14,7 +13,7 @@ interface PublicProfilePageProps {
 export async function generateMetadata({ params }: PublicProfilePageProps) {
   const { username } = await params;
   return {
-    title: `@${username} の音楽ログ | 新しく聞いた曲☆`,
+    title: `@${username} の音楽ログ | Sounday`,
     description: `@${username} が新しく聴いた曲の記録一覧`,
   };
 }
@@ -53,23 +52,9 @@ export default async function PublicProfilePage({
         );
       }
 
-      if (username !== DEMO_PROFILE.username) {
-        notFound();
-      }
+      notFound();
     }
   }
 
-  // Local / Demo preview fallback
-  if (username !== DEMO_PROFILE.username) {
-    notFound();
-  }
-
-  return (
-    <SongList
-      mode="local"
-      readOnly={true}
-      profile={DEMO_PROFILE}
-      initialSongs={SEED_SONGS.filter((s) => s.is_public)}
-    />
-  );
+  notFound();
 }

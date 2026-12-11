@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { SEED_SONGS } from "@/data/seedSongs";
 import { ShareSongCard } from "@/components/share/ShareSongCard";
 import type { SongLog } from "@/types/song";
 
@@ -24,7 +23,7 @@ async function fetchSong(id: string): Promise<SongLog | null> {
       if (data) return data as SongLog;
     }
   }
-  return SEED_SONGS.find((s) => s.id === id) ?? null;
+  return null;
 }
 
 export async function generateMetadata({
@@ -35,13 +34,13 @@ export async function generateMetadata({
 
   if (!song) {
     return {
-      title: "新しく聞いた曲☆",
+      title: "Sounday",
     };
   }
 
   const title = `${song.title}${
     song.artist ? ` - ${song.artist}` : ""
-  } | 新しく聞いた曲☆`;
+  } | Sounday`;
   const description =
     song.memo || `${song.listened_date} に聴いた曲の記録`;
 

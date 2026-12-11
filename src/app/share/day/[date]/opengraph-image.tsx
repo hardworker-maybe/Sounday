@@ -2,10 +2,9 @@ import { ImageResponse } from "next/og";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { loadJapaneseOgFont } from "@/lib/ogFont";
-import { SEED_SONGS } from "@/data/seedSongs";
 import type { SongLog } from "@/types/song";
 
-export const alt = "その日聴いた曲☆ シェアカード";
+export const alt = "Sounday デイリーシェアカード";
 export const size = {
   width: 1200,
   height: 630,
@@ -25,7 +24,7 @@ async function fetchDaySongsForOg(date: string): Promise<SongLog[]> {
       if (data && data.length > 0) return data as SongLog[];
     }
   }
-  return SEED_SONGS.filter((s) => s.listened_date === date && s.is_public);
+  return [];
 }
 
 export default async function DailyOpenGraphImage({
@@ -38,11 +37,11 @@ export default async function DailyOpenGraphImage({
   const displayed = songs.slice(0, 6);
 
   const fontText = [
-    "DAILY MUSIC LOG · 新しく聞いた曲☆",
-    "MUSIC LOG APP",
+    "DAILY MUSIC LOG · SOUNDAY",
+    "SOUNDAY",
     `${songs.length} TRACKS`,
     date,
-    ...displayed.map((s, idx) => `${idx + 1}${s.title}${s.artist ?? ""}Music Log…`),
+    ...displayed.map((s, idx) => `${idx + 1}${s.title}${s.artist ?? ""}Sounday…`),
   ].join("");
   const fontData = await loadJapaneseOgFont(fontText, 700);
 
@@ -79,7 +78,7 @@ export default async function DailyOpenGraphImage({
                 fontWeight: 700,
               }}
             >
-              DAILY MUSIC LOG · 新しく聞いた曲☆
+              DAILY MUSIC LOG · SOUNDAY
             </div>
             <div
               style={{
@@ -172,7 +171,7 @@ export default async function DailyOpenGraphImage({
                     color: "#a1a1b5",
                   }}
                 >
-                  {song.artist || "Music Log"}
+                  {song.artist || "Sounday"}
                 </div>
               </div>
             </div>
@@ -188,8 +187,8 @@ export default async function DailyOpenGraphImage({
             color: "rgba(255,255,255,0.45)",
           }}
         >
-          <span>MUSIC LOG APP</span>
-          <span>新しく聞いた曲☆</span>
+          <span>DAILY MUSIC LOG</span>
+          <span>Sounday</span>
         </div>
       </div>
     ),

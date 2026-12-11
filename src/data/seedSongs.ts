@@ -3,7 +3,7 @@ import { Profile, SongLog } from "@/types/song";
 export const DEMO_PROFILE: Profile = {
   id: "demo-user",
   username: "music-lover",
-  display_name: "新しく聞いた曲☆",
+  display_name: "Sounday",
   is_public: true,
   created_at: "2026-12-03T00:00:00.000Z",
 };

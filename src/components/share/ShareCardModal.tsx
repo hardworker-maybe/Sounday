@@ -17,6 +17,7 @@ import {
   Share2,
   Smartphone,
   Sparkles,
+  Type,
   X,
 } from "lucide-react";
 import {
@@ -27,6 +28,7 @@ import {
   type ShareCardPayload,
   type ShareCardTheme,
 } from "@/lib/shareCardCanvas";
+import { useTheme } from "@/components/theme/ThemeProvider";
 
 interface ShareCardModalProps {
   payload: ShareCardPayload | null;
@@ -39,11 +41,14 @@ export function ShareCardModal({
   sharePath,
   onClose,
 }: ShareCardModalProps) {
+  const { themeId: appThemeId, resolvedFontId } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [theme, setTheme] = useState<ShareCardTheme>("replay");
   const [aspect, setAspect] = useState<ShareCardAspect>("story");
   const [featuredSongId, setFeaturedSongId] = useState<string | null>(null);
+  const [singleOnly, setSingleOnly] = useState(false);
   const [useAutoColor, setUseAutoColor] = useState(true);
+  const [useThemeFont, setUseThemeFont] = useState(true);
   const [showDate, setShowDate] = useState(true);
   const [showUsername, setShowUsername] = useState(true);
   const [showRating, setShowRating] = useState(true);
@@ -76,15 +81,25 @@ export function ShareCardModal({
     [payload]
   );
 
-  // Reset featuredSongId whenever payload changes
+  // Reset featuredSongId and sync default card theme with app theme whenever payload opens
   useEffect(() => {
     if (!payload) return;
     const withArt = payload.songs.find((s) => Boolean(s.artwork_url));
     const nextId = withArt?.id ?? payload.songs[0]?.id ?? null;
+    const defaultByAppTheme: Partial<Record<string, ShareCardTheme>> = {
+      yurucafe: "cafe",
+      asahi: "frosted",
+      yumekawa: "soft_wave",
+      kissa: "vinyl",
+      retro: "game",
+    };
+    const nextCardTheme = defaultByAppTheme[appThemeId] ?? "replay";
     queueMicrotask(() => {
       setFeaturedSongId(nextId);
+      setSingleOnly(false);
+      setTheme(nextCardTheme);
     });
-  }, [payload]);
+  }, [payload, appThemeId]);
 
   // Esc key closes modal
   useEffect(() => {
@@ -102,7 +117,31 @@ export function ShareCardModal({
     let cancelled = false;
     setIsRendering(true);
 
-    renderShareCardToCanvas(canvasRef.current, payload, {
+    const activeFontFamily =
+      useThemeFont && typeof document !== "undefined"
+        ? getComputedStyle(document.body).fontFamily
+        : undefined;
+
+    const effectivePayload: ShareCardPayload =
+      singleOnly && payload.mode !== "single"
+        ? (() => {
+            const picked =
+              payload.songs.find((s) => s.id === featuredSongId) ??
+              payload.songs[0];
+            return picked
+              ? {
+                  ...payload,
+                  mode: "single",
+                  songs: [picked],
+                  title: picked.title,
+                  subtitle: picked.artist ?? undefined,
+                  dateLabel: picked.listened_date,
+                }
+              : payload;
+          })()
+        : payload;
+
+    renderShareCardToCanvas(canvasRef.current, effectivePayload, {
       theme,
       aspect,
       featuredSongId,
@@ -112,6 +151,7 @@ export function ShareCardModal({
       showRating,
       showMemo,
       showWaveform,
+      fontFamily: activeFontFamily,
     })
       .catch((err) => {
         console.error("Failed to render share card:", err);
@@ -128,12 +168,15 @@ export function ShareCardModal({
     theme,
     aspect,
     featuredSongId,
+    singleOnly,
     useAutoColor,
+    useThemeFont,
     showDate,
     showUsername,
     showRating,
     showMemo,
     showWaveform,
+    resolvedFontId,
   ]);
 
   if (!payload) return null;
@@ -172,7 +215,7 @@ export function ShareCardModal({
       if (!blob) throw new Error("Blob failed");
       const file = new File([blob], getFileName(), { type: "image/png" });
       await navigator.share({
-        title: `新しく聞いた曲☆ - ${payload.title}`,
+        title: `Sounday - ${payload.title}`,
         text: shareText,
         files: [file],
       });
@@ -370,7 +413,7 @@ export function ShareCardModal({
                 カードスタイル
               </label>
               <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-2 lg:overflow-visible">
-                {SHARE_CARD_THEMES.map((t) => {
+                {SHARE_CARD_THEMES.filter((t) => t.category === "common").map((t) => {
                   const active = theme === t.id;
                   return (
                     <button
@@ -379,19 +422,49 @@ export function ShareCardModal({
                       onClick={() => setTheme(t.id)}
                       className={`flex shrink-0 items-center gap-2 rounded-2xl border p-2 text-left transition cursor-pointer ${
                         active
-                          ? "border-white/60 bg-white/18 text-white shadow-md"
+                          ? "liquid-pill-active shadow-md"
                           : "border-white/12 bg-white/[0.04] text-white/75 hover:bg-white/[0.09]"
                       }`}
                     >
                       <span
-                        className={`h-7 w-7 shrink-0 rounded-xl bg-gradient-to-br ${t.swatch} ring-1 ring-white/25`}
+                        className={`h-7 w-7 shrink-0 rounded-xl bg-gradient-to-br ${t.swatch} ring-1 ring-black/15`}
                       />
                       <div className="min-w-0">
                         <div className="truncate text-xs font-bold">
                           {t.name}
                         </div>
-                        <div className="hidden truncate text-[10px] text-white/55 sm:block">
+                        <div className="hidden truncate text-[10px] opacity-65 sm:block">
                           {t.desc}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-2.5 mb-1.5 text-[10px] font-semibold tracking-wider text-white/45 uppercase">
+                スペシャル形式
+              </div>
+              <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible">
+                {SHARE_CARD_THEMES.filter((t) => t.category === "special").map((t) => {
+                  const active = theme === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setTheme(t.id)}
+                      className={`flex shrink-0 items-center gap-2 rounded-2xl border p-2 text-left transition cursor-pointer ${
+                        active
+                          ? "liquid-pill-active shadow-md"
+                          : "border-white/12 bg-white/[0.04] text-white/75 hover:bg-white/[0.09]"
+                      }`}
+                    >
+                      <span
+                        className={`h-6 w-6 shrink-0 rounded-lg bg-gradient-to-br ${t.swatch} ring-1 ring-black/15`}
+                      />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-bold">
+                          {t.name}
                         </div>
                       </div>
                     </button>
@@ -448,9 +521,24 @@ export function ShareCardModal({
             {/* 3. Featured Song / Cover Picker (for Day & Month cards) */}
             {payload.mode !== "single" && payload.songs.length > 1 && (
               <div>
-                <label className="mb-1.5 block text-[11px] font-semibold tracking-wider text-white/55 uppercase">
-                  メインジャケット（推し曲を選択）
-                </label>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label className="block text-[11px] font-semibold tracking-wider text-white/55 uppercase">
+                    {singleOnly
+                      ? "表示する1曲を選択"
+                      : "メインジャケット（推し曲を選択）"}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setSingleOnly((v) => !v)}
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer ${
+                      singleOnly
+                        ? "liquid-pill-active"
+                        : "bg-white/10 text-white/65 hover:bg-white/15"
+                    }`}
+                  >
+                    {singleOnly ? "✓ 1曲だけ表示中" : "1曲だけにする"}
+                  </button>
+                </div>
                 <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
                   {payload.songs.slice(0, 12).map((s) => {
                     const active = featuredSongId === s.id;
@@ -490,26 +578,40 @@ export function ShareCardModal({
               </div>
             )}
 
-            {/* 4. Auto Color + Display Item Toggles */}
+            {/* 4. Auto Color + Font Mode + Display Item Toggles */}
             <div>
-              <div className="mb-1.5 flex items-center justify-between">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
                 <span className="text-[11px] font-semibold tracking-wider text-white/55 uppercase">
                   表示カスタマイズ
                 </span>
-                {theme !== "receipt" && (
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setUseAutoColor((v) => !v)}
+                    onClick={() => setUseThemeFont((v) => !v)}
                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer ${
-                      useAutoColor
-                        ? "bg-rose-500/25 text-rose-200 ring-1 ring-rose-400/45"
+                      useThemeFont
+                        ? "bg-sky-500/25 text-sky-200 ring-1 ring-sky-400/45"
                         : "bg-white/10 text-white/55"
                     }`}
                   >
-                    <Palette className="h-3 w-3" />
-                    ジャケ色抽出 {useAutoColor ? "ON" : "OFF"}
+                    <Type className="h-3 w-3" />
+                    フォント: {useThemeFont ? "テーマ" : "通常"}
                   </button>
-                )}
+                  {theme !== "receipt" && (
+                    <button
+                      type="button"
+                      onClick={() => setUseAutoColor((v) => !v)}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer ${
+                        useAutoColor
+                          ? "bg-rose-500/25 text-rose-200 ring-1 ring-rose-400/45"
+                          : "bg-white/10 text-white/55"
+                      }`}
+                    >
+                      <Palette className="h-3 w-3" />
+                      ジャケ色抽出 {useAutoColor ? "ON" : "OFF"}
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {toggleItems.map((item) => (

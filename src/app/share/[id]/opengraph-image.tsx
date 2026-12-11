@@ -2,10 +2,9 @@ import { ImageResponse } from "next/og";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { loadJapaneseOgFont } from "@/lib/ogFont";
-import { SEED_SONGS } from "@/data/seedSongs";
 import type { SongLog } from "@/types/song";
 
-export const alt = "新しく聞いた曲☆ シェアカード";
+export const alt = "Sounday シェアカード";
 export const size = {
   width: 1200,
   height: 630,
@@ -25,7 +24,7 @@ async function fetchSongForOg(id: string): Promise<SongLog | null> {
       if (data) return data as SongLog;
     }
   }
-  return SEED_SONGS.find((s) => s.id === id) ?? null;
+  return null;
 }
 
 export default async function OpenGraphImage({
@@ -36,8 +35,8 @@ export default async function OpenGraphImage({
   const { id } = await params;
   const song = await fetchSongForOg(id);
 
-  const title = song?.title ?? "新しく聞いた曲☆";
-  const artist = song?.artist ?? "Music Log App";
+  const title = song?.title ?? "Sounday";
+  const artist = song?.artist ?? "Daily Music Log";
   const date = song?.listened_date ?? "";
   const ratingText = song?.rating
     ? "★".repeat(song.rating) + "☆".repeat(5 - song.rating)
@@ -49,7 +48,7 @@ export default async function OpenGraphImage({
     : "日々の新しく聴いた曲をジャケット・試聴・感想付きで記録";
 
   const fontData = await loadJapaneseOgFont(
-    `新しく聞いた曲☆·♪${title}${artist}${date}${ratingText}${memo}`,
+    `Sounday·♪${title}${artist}${date}${ratingText}${memo}`,
     700
   );
 
@@ -130,7 +129,7 @@ export default async function OpenGraphImage({
                 marginBottom: "18px",
               }}
             >
-              <span>新しく聞いた曲☆</span>
+              <span>Sounday</span>
               {date ? (
                 <span style={{ color: "#a1a1b5" }}>· {date}</span>
               ) : null}

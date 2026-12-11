@@ -17,31 +17,35 @@ import {
   List,
   Loader2,
   LogIn,
-  LogOut,
+  Palette,
   Plus,
   Search,
   Share2,
   SlidersHorizontal,
   Sparkles,
   Star,
+  Users,
   X,
 } from "lucide-react";
 import type {
+  FavoriteSong,
   ITunesTrack,
   Profile,
   SongLog,
   SongLogInput,
   ViewMode,
 } from "@/types/song";
-import { DEMO_PROFILE, SEED_SONGS } from "@/data/seedSongs";
+import { DEMO_PROFILE } from "@/data/seedSongs";
 import {
   bulkCreateSongsAction,
   createSongAction,
   deleteSongAction,
   updateSongAction,
 } from "@/lib/actions/songs";
+import { updateFavoriteSongAction } from "@/lib/actions/friends";
 import { createClient } from "@/lib/supabase/client";
 import { exportSongsToExcel, parseExcelSongs } from "@/lib/excel";
+import { AccountMenuModal, ProfileAvatar } from "./AccountMenuModal";
 import { SongCard } from "./SongCard";
 import { SongDetailModal } from "./SongDetailModal";
 import { SongFormModal } from "./SongFormModal";
@@ -49,13 +53,18 @@ import { FloatingMiniPlayer } from "./FloatingMiniPlayer";
 import { LiquidCalendarModal } from "./LiquidCalendarModal";
 import { InsightsView } from "./InsightsView";
 import { FavoritesView } from "./FavoritesView";
+import { FriendsView } from "@/components/friends/FriendsView";
+import { FavoriteSongPickerModal } from "@/components/friends/FavoriteSongPickerModal";
 import { ShareCardModal } from "@/components/share/ShareCardModal";
 import { ShareHubModal } from "@/components/share/ShareHubModal";
+import { ThemeStudioModal } from "@/components/theme/ThemeStudioModal";
+import { useTheme } from "@/components/theme/ThemeProvider";
 import type { ShareCardPayload } from "@/lib/shareCardCanvas";
 
 const LOCAL_STORAGE_KEY = "music-log-app:songs:v1";
+const LOCAL_PROFILE_KEY = "music-log-app:profile:v1";
 
-type NavSection = "day" | "library" | "favorites" | "insights";
+type NavSection = "day" | "library" | "friends" | "favorites" | "insights";
 
 interface SongListProps {
   initialSongs?: SongLog[];
@@ -63,6 +72,7 @@ interface SongListProps {
   mode: "local" | "supabase";
   readOnly?: boolean;
   isSupabaseReady?: boolean;
+  isAnonymous?: boolean;
 }
 
 function getTodayIso(): string {
@@ -81,6 +91,14 @@ function formatJapaneseDate(isoDate: string): string {
   return `${m}月${d}日 (${weekdays[date.getDay()]})`;
 }
 
+function formatSlashDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  if (!y || !m || !d) return isoDate;
+  const date = new Date(y, m - 1, d);
+  const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
+  return `${m}/${d}(${weekdays[date.getDay()]})`;
+}
+
 function formatMonthLabel(monthKey: string): string {
   if (monthKey === "all") return "全期間";
   const [y, m] = monthKey.split("-");
@@ -93,10 +111,13 @@ export function SongList({
   mode,
   readOnly = false,
   isSupabaseReady = false,
+  isAnonymous = false,
 }: SongListProps) {
   const router = useRouter();
-  const [songs, setSongs] = useState<SongLog[]>(
-    initialSongs ?? (mode === "local" ? SEED_SONGS : [])
+  const { theme } = useTheme();
+  const [songs, setSongs] = useState<SongLog[]>(initialSongs ?? []);
+  const [currentProfile, setCurrentProfile] = useState<Profile>(
+    profile ?? DEMO_PROFILE
   );
   const [hydrated, setHydrated] = useState(mode === "supabase" || readOnly);
   const [localSavedSongs, setLocalSavedSongs] = useState<SongLog[]>([]);
@@ -117,6 +138,10 @@ export function SongList({
   // Floating Mini-Player state
   const [playingSongId, setPlayingSongId] = useState<string | null>(null);
   const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+  const [externalPlayingSong, setExternalPlayingSong] =
+    useState<SongLog | null>(null);
+  const [externalQueue, setExternalQueue] = useState<SongLog[]>([]);
+  const [friendsBadgeCount, setFriendsBadgeCount] = useState(0);
 
   const [selectedSong, setSelectedSong] = useState<SongLog | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -130,14 +155,23 @@ export function SongList({
   const [toast, setToast] = useState<string | null>(null);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [isShareHubOpen, setIsShareHubOpen] = useState(false);
+  const [isThemeStudioOpen, setIsThemeStudioOpen] = useState(false);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [isFavoritePickerOpen, setIsFavoritePickerOpen] = useState(false);
   const [shareCard, setShareCard] = useState<{
     payload: ShareCardPayload;
     sharePath?: string;
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const activeProfile = profile ?? DEMO_PROFILE;
+  const activeProfile = currentProfile;
   const todayIso = useMemo(() => getTodayIso(), []);
+
+  useEffect(() => {
+    if (profile) {
+      setCurrentProfile(profile);
+    }
+  }, [profile]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -155,10 +189,22 @@ export function SongList({
         if (raw) {
           const parsed = JSON.parse(raw) as SongLog[];
           if (Array.isArray(parsed) && parsed.length > 0) {
+            const userAddedOnly = parsed.filter(
+              (s) => !String(s.id ?? "").startsWith("seed-")
+            );
             if (mode === "local") {
-              setSongs(parsed);
-            } else {
-              setLocalSavedSongs(parsed);
+              setSongs(userAddedOnly);
+            } else if (userAddedOnly.length > 0) {
+              setLocalSavedSongs(userAddedOnly);
+            }
+          }
+        }
+        if (mode === "local") {
+          const rawProfile = window.localStorage.getItem(LOCAL_PROFILE_KEY);
+          if (rawProfile) {
+            const parsedProfile = JSON.parse(rawProfile) as Profile;
+            if (parsedProfile?.username) {
+              setCurrentProfile(parsedProfile);
             }
           }
         }
@@ -315,6 +361,9 @@ export function SongList({
 
   // Floating Mini-Player queue & controls
   const playableQueue = useMemo(() => {
+    if (externalQueue.length > 0 && externalPlayingSong) {
+      return externalQueue.filter((s) => Boolean(s.preview_url));
+    }
     const source =
       activeSection === "day"
         ? activeSpotlightSongs
@@ -324,12 +373,26 @@ export function SongList({
     const withPreview = source.filter((s) => Boolean(s.preview_url));
     if (withPreview.length > 0) return withPreview;
     return songs.filter((s) => Boolean(s.preview_url));
-  }, [activeSection, activeSpotlightSongs, filteredSongs, songs]);
+  }, [
+    activeSection,
+    activeSpotlightSongs,
+    filteredSongs,
+    songs,
+    externalQueue,
+    externalPlayingSong,
+  ]);
 
-  const playingSong = useMemo(
-    () => songs.find((s) => s.id === playingSongId) ?? null,
-    [songs, playingSongId]
-  );
+  const playingSong = useMemo(() => {
+    if (!playingSongId) return null;
+    return (
+      songs.find((s) => s.id === playingSongId) ??
+      (externalPlayingSong?.id === playingSongId
+        ? externalPlayingSong
+        : null) ??
+      externalQueue.find((s) => s.id === playingSongId) ??
+      null
+    );
+  }, [songs, playingSongId, externalPlayingSong, externalQueue]);
 
   const playingIndex = useMemo(
     () => playableQueue.findIndex((s) => s.id === playingSongId),
@@ -339,6 +402,8 @@ export function SongList({
   const handleQuickPlay = useCallback(
     (song: SongLog) => {
       if (!song.preview_url) return;
+      setExternalPlayingSong(null);
+      setExternalQueue([]);
       if (playingSongId === song.id) {
         setIsAudioPlaying((prev) => !prev);
       } else {
@@ -349,19 +414,38 @@ export function SongList({
     [playingSongId]
   );
 
+  const handlePlayExternalSong = useCallback(
+    (song: SongLog, queue?: SongLog[]) => {
+      if (!song.preview_url) return;
+      if (playingSongId === song.id) {
+        setIsAudioPlaying((prev) => !prev);
+      } else {
+        setExternalPlayingSong(song);
+        setExternalQueue(queue && queue.length > 0 ? queue : [song]);
+        setPlayingSongId(song.id);
+        setIsAudioPlaying(true);
+      }
+    },
+    [playingSongId]
+  );
+
   const handlePrevTrack = useCallback(() => {
     if (playingIndex > 0) {
-      setPlayingSongId(playableQueue[playingIndex - 1].id);
+      const target = playableQueue[playingIndex - 1];
+      setPlayingSongId(target.id);
+      if (externalPlayingSong) setExternalPlayingSong(target);
       setIsAudioPlaying(true);
     }
-  }, [playingIndex, playableQueue]);
+  }, [playingIndex, playableQueue, externalPlayingSong]);
 
   const handleNextTrack = useCallback(() => {
     if (playingIndex >= 0 && playingIndex < playableQueue.length - 1) {
-      setPlayingSongId(playableQueue[playingIndex + 1].id);
+      const target = playableQueue[playingIndex + 1];
+      setPlayingSongId(target.id);
+      if (externalPlayingSong) setExternalPlayingSong(target);
       setIsAudioPlaying(true);
     }
-  }, [playingIndex, playableQueue]);
+  }, [playingIndex, playableQueue, externalPlayingSong]);
 
   const spotlightHeroArtwork =
     (playingSong && isAudioPlaying && playingSong.artwork_url) ||
@@ -657,6 +741,48 @@ export function SongList({
     router.refresh();
   };
 
+  const persistLocalProfile = (next: Profile) => {
+    if (mode !== "local") return;
+    try {
+      window.localStorage.setItem(LOCAL_PROFILE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore quota errors
+    }
+  };
+
+  const handleSaveFavoriteSong = async (favorite: FavoriteSong | null) => {
+    const updated: Profile = { ...activeProfile, favorite_song: favorite };
+    if (mode === "local") {
+      setCurrentProfile(updated);
+      persistLocalProfile(updated);
+      showToast(
+        favorite
+          ? `お気に入りの曲を「${favorite.title}」に設定しました`
+          : "お気に入りの曲を未設定にしました"
+      );
+      return;
+    }
+
+    const res = await updateFavoriteSongAction(favorite);
+    if (res.error) {
+      showToast(`保存に失敗しました: ${res.error}`);
+      return;
+    }
+    setCurrentProfile(updated);
+    showToast(
+      favorite
+        ? `お気に入りの曲を「${favorite.title}」に設定しました`
+        : "お気に入りの曲を未設定にしました"
+    );
+    router.refresh();
+  };
+
+  const handleToggleFavoriteAvatar = async (useAsAvatar: boolean) => {
+    const fav = activeProfile.favorite_song;
+    if (!fav) return;
+    await handleSaveFavoriteSong({ ...fav, use_as_avatar: useAsAvatar });
+  };
+
   const navItems: {
     id: NavSection;
     label: string;
@@ -666,28 +792,39 @@ export function SongList({
   }[] = [
     {
       id: "day",
-      label: "Today",
-      mobileLabel: "Today",
+      label: "でいず",
+      mobileLabel: "でいず",
       icon: CalendarDays,
     },
     {
       id: "library",
-      label: "Library",
-      mobileLabel: "Library",
+      label: "あるばむ",
+      mobileLabel: "あるばむ",
       icon: Library,
       badge: songs.length,
     },
+    ...(!readOnly
+      ? [
+          {
+            id: "friends" as NavSection,
+            label: "ふれんず",
+            mobileLabel: "ふれんず",
+            icon: Users,
+            badge: friendsBadgeCount > 0 ? friendsBadgeCount : undefined,
+          },
+        ]
+      : []),
     {
       id: "favorites",
-      label: "Best",
-      mobileLabel: "Best",
+      label: "おしきょく",
+      mobileLabel: "おしきょく",
       icon: Star,
       badge: favoritesCount > 0 ? favoritesCount : undefined,
     },
     {
       id: "insights",
-      label: "Recap",
-      mobileLabel: "Recap",
+      label: "あしあと",
+      mobileLabel: "あしあと",
       icon: BarChart3,
     },
   ];
@@ -724,7 +861,11 @@ export function SongList({
                   : "Sounday"}
               </h1>
               <div className="text-[10px] font-medium text-white/50">
-                {mode === "supabase" ? "Cloud Sync" : "Local Studio"}
+                {mode === "supabase"
+                  ? isAnonymous
+                    ? "Guest Account"
+                    : "Cloud Sync"
+                  : "Local Studio"}
               </div>
             </div>
           </Link>
@@ -803,6 +944,24 @@ export function SongList({
         <div className="mt-4 space-y-2 border-t border-white/10 pt-4">
           <button
             type="button"
+            onClick={() => setIsThemeStudioOpen(true)}
+            className="liquid-pill flex w-full items-center justify-between gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-white transition active:scale-95 cursor-pointer"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <Palette className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+              <span className="truncate">テーマ・フォント</span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              <span
+                className="h-2.5 w-2.5 rounded-full ring-1 ring-white/30"
+                style={{ background: theme.previewAccent }}
+              />
+              <span className="text-[10px] text-white/65">{theme.name}</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setIsShareHubOpen(true)}
             className="liquid-pill flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-xs font-semibold text-white transition active:scale-95 cursor-pointer"
           >
@@ -810,14 +969,35 @@ export function SongList({
             シェアスタジオ
           </button>
 
-          {!readOnly && isSupabaseReady && mode === "supabase" && (
+          {!readOnly && (
             <button
               type="button"
-              onClick={handleSignOut}
-              className="flex w-full items-center justify-center gap-1.5 rounded-full py-2 text-xs font-medium text-white/60 transition hover:bg-white/[0.06] hover:text-white cursor-pointer"
+              onClick={() => setIsAccountMenuOpen(true)}
+              className="flex w-full items-center gap-2.5 rounded-2xl px-2 py-2 text-left transition hover:bg-white/[0.08] cursor-pointer"
+              title="アカウントメニュー"
             >
-              <LogOut className="h-3.5 w-3.5" />
-              ログアウト
+              <span className="relative inline-flex shrink-0">
+                <ProfileAvatar
+                  profile={activeProfile}
+                  className="h-8 w-8 text-xs ring-1 ring-white/20"
+                />
+                {mode === "supabase" && (
+                  <span
+                    className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[#0c0e1c] ${
+                      isAnonymous ? "bg-amber-400" : "bg-emerald-400"
+                    }`}
+                  />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-white/90">
+                  {activeProfile.display_name || activeProfile.username}
+                </p>
+                <p className="truncate text-[10px] text-white/45">
+                  @{activeProfile.username}
+                </p>
+              </div>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-white/40" />
             </button>
           )}
 
@@ -836,7 +1016,7 @@ export function SongList({
       {/* ================================================================
           MOBILE SLIM FLOATING HEADER (< lg)
          ================================================================ */}
-      <div className="sticky top-2.5 z-30 mx-auto max-w-6xl px-3 lg:hidden">
+      <div className="sticky top-[calc(env(safe-area-inset-top)+0.625rem)] z-30 mx-auto max-w-6xl px-3 lg:hidden">
         <header className="liquid-glass-strong flex items-center justify-between gap-2 rounded-full px-3 py-2">
           <Link href="/" className="flex min-w-0 items-center gap-2">
             <span className="liquid-cta flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white">
@@ -852,6 +1032,20 @@ export function SongList({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
+              onClick={() => setIsThemeStudioOpen(true)}
+              aria-label="テーマ・フォントを変更"
+              title={`テーマ・フォント（現在：${theme.name}）`}
+              className="liquid-pill relative inline-flex h-8 w-8 items-center justify-center rounded-full text-white transition active:scale-95 cursor-pointer"
+            >
+              <Palette className="h-3.5 w-3.5" />
+              <span
+                className="absolute right-1 bottom-1 h-2 w-2 rounded-full ring-1 ring-white/50"
+                style={{ background: theme.previewAccent }}
+              />
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsShareHubOpen(true)}
               className="liquid-pill inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-white transition active:scale-95 cursor-pointer"
               title="その日の曲・まとめカード・公開URLを共有"
@@ -860,25 +1054,26 @@ export function SongList({
               <span>共有</span>
             </button>
 
-            {!readOnly && isSupabaseReady && mode === "supabase" && (
+            {!readOnly && (
               <button
                 type="button"
-                onClick={handleSignOut}
-                className="liquid-pill inline-flex h-8 w-8 items-center justify-center rounded-full text-white/85 cursor-pointer"
-                title="ログアウト"
+                onClick={() => setIsAccountMenuOpen(true)}
+                aria-label="アカウントメニュー"
+                title="アカウント"
+                className="relative inline-flex h-8 w-8 items-center justify-center rounded-full transition active:scale-95 cursor-pointer"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <ProfileAvatar
+                  profile={activeProfile}
+                  className="h-8 w-8 text-xs ring-1 ring-white/25"
+                />
+                {mode === "supabase" && (
+                  <span
+                    className={`absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[#121424] ${
+                      isAnonymous ? "bg-amber-400" : "bg-emerald-400"
+                    }`}
+                  />
+                )}
               </button>
-            )}
-
-            {!readOnly && isSupabaseReady && mode === "local" && (
-              <Link
-                href="/login"
-                className="liquid-pill inline-flex h-8 w-8 items-center justify-center rounded-full text-white/85"
-                title="ログイン"
-              >
-                <LogIn className="h-3.5 w-3.5" />
-              </Link>
             )}
           </div>
         </header>
@@ -889,11 +1084,11 @@ export function SongList({
          ================================================================ */}
       <main className="mx-auto max-w-6xl px-3 pt-3.5 sm:px-5 lg:max-w-none lg:py-4 lg:pr-6 lg:pl-[268px]">
         <div className="mx-auto max-w-5xl">
-          {/* Cloud Migration / Initial Import Banner */}
+          {/* Cloud Migration Banner (only when user-added local songs exist) */}
           {!readOnly &&
             mode === "supabase" &&
             !migrationDismissed &&
-            (localPendingSongs.length > 0 || songs.length === 0) && (
+            localPendingSongs.length > 0 && (
               <div className="liquid-glass-strong mb-4 flex flex-col gap-3 rounded-3xl border border-rose-400/25 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-start gap-3">
                   <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-300">
@@ -901,62 +1096,30 @@ export function SongList({
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-white">
-                      {localPendingSongs.length > 0
-                        ? `ローカル保存の記録（${localPendingSongs.length}曲）が見つかりました`
-                        : "元の曲データをクラウドに引き継ぎますか？"}
+                      ローカル保存の記録（{localPendingSongs.length}曲）が見つかりました
                     </p>
                     <p className="mt-0.5 text-xs text-white/65">
-                      {localPendingSongs.length > 0
-                        ? "ジャケット写真・感想・タグを含めてそのままアカウントに引き継げます。"
-                        : "初期データ（20曲）または Excel ファイル（.xlsx）からワンクリックで取り込めます。"}
+                      ジャケット写真・感想・タグを含めてそのままアカウントに引き継げます。
                     </p>
                   </div>
                 </div>
 
                 <div className="flex shrink-0 flex-wrap items-center gap-2 pl-12 sm:pl-0">
-                  {localPendingSongs.length > 0 ? (
-                    <button
-                      type="button"
-                      disabled={isMigratingLocal}
-                      onClick={() =>
-                        handleMigrateToCloud(localPendingSongs, "ローカル保存")
-                      }
-                      className="liquid-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition active:scale-95 disabled:opacity-60 cursor-pointer"
-                    >
-                      {isMigratingLocal ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <CloudUpload className="h-3.5 w-3.5" />
-                      )}
-                      {localPendingSongs.length}曲をクラウドに引き継ぐ
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        disabled={isMigratingLocal}
-                        onClick={() =>
-                          handleMigrateToCloud(SEED_SONGS, "初期データ")
-                        }
-                        className="liquid-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition active:scale-95 disabled:opacity-60 cursor-pointer"
-                      >
-                        {isMigratingLocal ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <CloudUpload className="h-3.5 w-3.5" />
-                        )}
-                        初期データ（{SEED_SONGS.length}曲）を取り込む
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isMigratingLocal}
-                        onClick={() => fileInputRef.current?.click()}
-                        className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-white/90 transition hover:text-white cursor-pointer"
-                      >
-                        Excelから取り込む
-                      </button>
-                    </>
-                  )}
+                  <button
+                    type="button"
+                    disabled={isMigratingLocal}
+                    onClick={() =>
+                      handleMigrateToCloud(localPendingSongs, "ローカル保存")
+                    }
+                    className="liquid-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition active:scale-95 disabled:opacity-60 cursor-pointer"
+                  >
+                    {isMigratingLocal ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <CloudUpload className="h-3.5 w-3.5" />
+                    )}
+                    {localPendingSongs.length}曲をクラウドに引き継ぐ
+                  </button>
                   <button
                     type="button"
                     onClick={() => setMigrationDismissed(true)}
@@ -979,16 +1142,26 @@ export function SongList({
                   <img
                     src={spotlightHeroArtwork}
                     alt=""
-                    className="h-full w-full scale-125 object-cover opacity-32 saturate-150 blur-3xl transition-opacity duration-500"
+                    className={`h-full w-full scale-125 object-cover blur-3xl transition-opacity duration-500 ${
+                      theme.mode === "light"
+                        ? "opacity-14 saturate-115"
+                        : "opacity-32 saturate-150"
+                    }`}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-b from-black/15 via-black/35 to-black/60" />
+                  <div
+                    className={`absolute inset-0 bg-gradient-to-b ${
+                      theme.mode === "light"
+                        ? "from-white/35 via-white/55 to-white/75"
+                        : "from-black/15 via-black/35 to-black/60"
+                    }`}
+                  />
                 </div>
               )}
 
               <div className="relative p-3.5 sm:p-6">
                 {/* < Date Pill > Navigator */}
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 sm:mb-5">
-                  <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
+                  <div className="flex w-full items-center justify-between gap-1.5 sm:w-auto sm:justify-start sm:gap-2">
                     <button
                       type="button"
                       onClick={() =>
@@ -1001,7 +1174,7 @@ export function SongList({
                           ? `${formatJapaneseDate(prevRecordedDate)}へ`
                           : "これより前の記録はありません"
                       }
-                      className="liquid-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      className="liquid-pill flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer sm:h-10 sm:w-10"
                     >
                       <ChevronLeft className="h-4.5 w-4.5" />
                     </button>
@@ -1010,18 +1183,18 @@ export function SongList({
                       type="button"
                       onClick={() => setIsCalendarOpen(true)}
                       aria-label="カレンダーから日付を選択"
-                      className="liquid-pill group flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-4 py-2 text-white transition active:scale-[0.98] cursor-pointer sm:flex-none sm:px-5"
+                      className="liquid-pill group flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-white transition active:scale-[0.98] cursor-pointer sm:flex-none sm:gap-2 sm:px-5 sm:py-2"
                     >
                       <CalendarDays className="h-4 w-4 shrink-0 text-rose-300" />
                       {activeSpotlightDate === todayIso && (
-                        <span className="hidden rounded-full bg-rose-500/25 px-2 py-0.5 text-[10px] font-bold tracking-wider text-rose-200 uppercase ring-1 ring-rose-400/35 sm:inline-block">
+                        <span className="hidden shrink-0 whitespace-nowrap rounded-full bg-rose-500/25 px-2 py-0.5 text-[10px] font-bold tracking-wider text-rose-200 uppercase ring-1 ring-rose-400/35 sm:inline-block">
                           TODAY
                         </span>
                       )}
-                      <h2 className="truncate text-base font-bold tracking-tight text-white sm:text-lg">
-                        {formatJapaneseDate(activeSpotlightDate)}
+                      <h2 className="whitespace-nowrap text-[clamp(13px,3.8vw,16px)] font-bold tracking-tight text-white tabular-nums sm:text-lg">
+                        {formatSlashDate(activeSpotlightDate)}
                       </h2>
-                      <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white/90 tabular-nums">
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white/90 tabular-nums">
                         {activeSpotlightSongs.length}曲
                       </span>
                       <ChevronDown className="h-3.5 w-3.5 shrink-0 text-white/55 transition group-hover:translate-y-0.5 group-hover:text-white" />
@@ -1039,7 +1212,7 @@ export function SongList({
                           ? `${formatJapaneseDate(nextRecordedDate)}へ`
                           : "これより新しい記録はありません"
                       }
-                      className="liquid-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      className="liquid-pill flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer sm:h-10 sm:w-10"
                     >
                       <ChevronRight className="h-4.5 w-4.5" />
                     </button>
@@ -1391,6 +1564,25 @@ export function SongList({
           )}
 
           {/* ------------------------------------------------------------
+              VIEW 2.5: 「ふれんず」 (Friends Feed, Recommendations, Sync)
+             ------------------------------------------------------------ */}
+          {activeSection === "friends" && !readOnly && (
+            <FriendsView
+              mode={mode}
+              isSupabaseReady={isSupabaseReady}
+              currentProfile={activeProfile}
+              mySongs={songs}
+              todayIso={todayIso}
+              playingSongId={playingSongId}
+              isAudioPlaying={isAudioPlaying}
+              onPlayExternalSong={handlePlayExternalSong}
+              onQuickAddSong={handleQuickAddRecommended}
+              onShowToast={showToast}
+              onBadgeCountChange={setFriendsBadgeCount}
+            />
+          )}
+
+          {/* ------------------------------------------------------------
               VIEW 3: 「お気に入り」 (★4-5 Shelf + Digest Playback)
              ------------------------------------------------------------ */}
           {activeSection === "favorites" && (
@@ -1456,27 +1648,35 @@ export function SongList({
       {/* ================================================================
           MOBILE BOTTOM FLOATING LIQUID GLASS DOCK (< lg)
          ================================================================ */}
-      <div className="fixed inset-x-0 bottom-3 z-40 mx-auto max-w-md px-3 lg:hidden">
+      <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 mx-auto max-w-md px-3 lg:hidden">
         <nav
           aria-label="モバイルナビゲーション"
-          className="liquid-glass-strong grid grid-cols-4 rounded-full p-1"
+          className={`liquid-glass-strong grid rounded-full p-1 ${
+            navItems.length === 5 ? "grid-cols-5" : "grid-cols-4"
+          }`}
         >
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
+            const showDot = item.id === "friends" && friendsBadgeCount > 0;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setActiveSection(item.id)}
-                className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-bold transition active:scale-95 cursor-pointer ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-bold transition active:scale-95 cursor-pointer ${
                   active
                     ? "liquid-pill-active"
                     : "text-white/70 hover:text-white"
                 }`}
               >
-                <Icon className="h-4 w-4" />
-                <span>{item.mobileLabel}</span>
+                <span className="relative">
+                  <Icon className="h-4 w-4" />
+                  {showDot && (
+                    <span className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-zinc-900" />
+                  )}
+                </span>
+                <span className="truncate">{item.mobileLabel}</span>
               </button>
             );
           })}
@@ -1494,8 +1694,8 @@ export function SongList({
           title="新しく聴いた曲を記録"
           className={`liquid-cta fixed right-4 z-40 flex h-13 w-13 items-center justify-center rounded-full text-white shadow-[0_14px_34px_-6px_rgba(244,63,94,0.65)] transition-all duration-300 cursor-pointer lg:right-6 lg:w-auto lg:gap-2 lg:px-5 ${
             playingSong
-              ? "bottom-[142px] lg:bottom-22"
-              : "bottom-[78px] lg:bottom-6"
+              ? "bottom-[calc(env(safe-area-inset-bottom)+142px)] lg:bottom-22"
+              : "bottom-[calc(env(safe-area-inset-bottom)+78px)] lg:bottom-6"
           }`}
         >
           <Plus className="h-6 w-6 stroke-[2.5] lg:h-5 lg:w-5" />
@@ -1512,10 +1712,16 @@ export function SongList({
         onTogglePlay={() => setIsAudioPlaying((p) => !p)}
         onPrev={handlePrevTrack}
         onNext={handleNextTrack}
-        onOpenDetail={(song) => setSelectedSong(song)}
+        onOpenDetail={(song) => {
+          if (songs.some((s) => s.id === song.id)) {
+            setSelectedSong(song);
+          }
+        }}
         onClose={() => {
           setIsAudioPlaying(false);
           setPlayingSongId(null);
+          setExternalPlayingSong(null);
+          setExternalQueue([]);
         }}
         onPlayingStateChange={setIsAudioPlaying}
       />
@@ -1555,6 +1761,43 @@ export function SongList({
         songCountByDate={songCountByDate}
         onSelectDate={(iso) => setSpotlightDate(iso)}
         onClose={() => setIsCalendarOpen(false)}
+      />
+
+      <AccountMenuModal
+        isOpen={isAccountMenuOpen}
+        mode={mode}
+        profile={activeProfile}
+        isAnonymous={isAnonymous}
+        songCount={songs.length}
+        onClose={() => setIsAccountMenuOpen(false)}
+        onOpenShareHub={() => setIsShareHubOpen(true)}
+        onOpenFavoritePicker={() => setIsFavoritePickerOpen(true)}
+        onToggleFavoriteAvatar={handleToggleFavoriteAvatar}
+        onProfileUpdated={(updated) => {
+          setCurrentProfile(updated);
+          persistLocalProfile(updated);
+          showToast("プロフィールを更新しました");
+          if (mode === "supabase") {
+            router.refresh();
+          }
+        }}
+        onAccountLinked={() => {
+          router.refresh();
+        }}
+        onSignOut={handleSignOut}
+      />
+
+      <FavoriteSongPickerModal
+        isOpen={isFavoritePickerOpen}
+        currentFavorite={activeProfile.favorite_song ?? null}
+        mySongs={songs}
+        onClose={() => setIsFavoritePickerOpen(false)}
+        onSave={handleSaveFavoriteSong}
+      />
+
+      <ThemeStudioModal
+        open={isThemeStudioOpen}
+        onClose={() => setIsThemeStudioOpen(false)}
       />
 
       <ShareHubModal

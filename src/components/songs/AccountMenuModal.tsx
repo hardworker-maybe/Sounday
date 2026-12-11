@@ -1,0 +1,685 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Check,
+  Cloud,
+  Disc3,
+  ExternalLink,
+  Image as ImageIcon,
+  Link2,
+  Loader2,
+  Lock,
+  LogOut,
+  Mail,
+  Pencil,
+  Share2,
+  ShieldAlert,
+  Sparkles,
+  User,
+  X,
+} from "lucide-react";
+import type { Profile } from "@/types/song";
+import { updateProfileAction } from "@/lib/actions/songs";
+import { createClient } from "@/lib/supabase/client";
+
+type ModalView = "menu" | "edit" | "link" | "signout";
+
+interface AccountMenuModalProps {
+  isOpen: boolean;
+  mode?: "local" | "supabase";
+  profile: Profile;
+  isAnonymous?: boolean;
+  songCount: number;
+  onClose: () => void;
+  onOpenShareHub: () => void;
+  onOpenFavoritePicker?: () => void;
+  onToggleFavoriteAvatar?: (useAsAvatar: boolean) => Promise<void> | void;
+  onProfileUpdated: (profile: Profile) => void;
+  onAccountLinked?: () => void;
+  onSignOut: () => Promise<void>;
+}
+
+export function getProfileInitial(profile: Profile): string {
+  const source = (profile.display_name || profile.username || "S").trim();
+  return Array.from(source)[0]?.toUpperCase() ?? "S";
+}
+
+export function ProfileAvatar({
+  profile,
+  className = "h-9 w-9 text-xs",
+}: {
+  profile: Profile;
+  className?: string;
+}) {
+  const artwork =
+    profile.favorite_song?.use_as_avatar && profile.favorite_song?.artwork_url
+      ? profile.favorite_song.artwork_url
+      : null;
+
+  if (artwork) {
+    return (
+      <span
+        className={`inline-flex shrink-0 overflow-hidden rounded-full ring-1 ring-white/25 ${className}`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={artwork}
+          alt={profile.display_name || profile.username}
+          className="h-full w-full object-cover"
+        />
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-rose-400/85 to-indigo-500/85 font-extrabold text-white ${className}`}
+    >
+      {getProfileInitial(profile)}
+    </span>
+  );
+}
+
+export function AccountMenuModal({
+  isOpen,
+  mode = "supabase",
+  profile,
+  isAnonymous = false,
+  songCount,
+  onClose,
+  onOpenShareHub,
+  onOpenFavoritePicker,
+  onToggleFavoriteAvatar,
+  onProfileUpdated,
+  onAccountLinked,
+  onSignOut,
+}: AccountMenuModalProps) {
+  const [view, setView] = useState<ModalView>("menu");
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  // Profile edit state
+  const [editUsername, setEditUsername] = useState(profile.username);
+  const [editDisplayName, setEditDisplayName] = useState(
+    profile.display_name ?? ""
+  );
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [editMessage, setEditMessage] = useState<{
+    type: "error" | "success";
+    text: string;
+  } | null>(null);
+
+  // Guest -> Email account linking state
+  const [linkEmail, setLinkEmail] = useState("");
+  const [linkPassword, setLinkPassword] = useState("");
+  const [isLinking, setIsLinking] = useState(false);
+  const [linkMessage, setLinkMessage] = useState<{
+    type: "error" | "success";
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setView("menu");
+      setIsSigningOut(false);
+      setEditMessage(null);
+      setLinkMessage(null);
+      setLinkPassword("");
+    } else {
+      setEditUsername(profile.username);
+      setEditDisplayName(profile.display_name ?? "");
+    }
+  }, [isOpen, profile.username, profile.display_name]);
+
+  const busy = isSigningOut || isSavingProfile || isLinking;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busy) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, busy, onClose]);
+
+  if (!isOpen) return null;
+
+  const displayName = profile.display_name || profile.username;
+  const favoriteSong = profile.favorite_song ?? null;
+  const useFavoriteAsAvatar = Boolean(
+    favoriteSong?.use_as_avatar && favoriteSong?.artwork_url
+  );
+
+  const handleConfirmSignOut = async () => {
+    setIsSigningOut(true);
+    try {
+      await onSignOut();
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEditMessage(null);
+
+    const normalizedUsername = editUsername
+      .trim()
+      .toLowerCase()
+      .replace(/^@/, "");
+    if (!/^[a-z0-9_-]{3,24}$/.test(normalizedUsername)) {
+      setEditMessage({
+        type: "error",
+        text: "ハンドルは3〜24文字の半角英数字・_・- で入力してください",
+      });
+      return;
+    }
+
+    if (mode === "local") {
+      onProfileUpdated({
+        ...profile,
+        username: normalizedUsername,
+        display_name: editDisplayName.trim() || null,
+      });
+      setView("menu");
+      return;
+    }
+
+    setIsSavingProfile(true);
+    try {
+      const res = await updateProfileAction({
+        username: normalizedUsername,
+        display_name: editDisplayName.trim() || null,
+      });
+      if (res.error) {
+        setEditMessage({ type: "error", text: res.error });
+        return;
+      }
+      if (res.data) {
+        onProfileUpdated({
+          ...res.data,
+          favorite_song: res.data.favorite_song ?? profile.favorite_song ?? null,
+        });
+        setView("menu");
+      }
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const handleLinkEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLinkMessage(null);
+
+    const supabase = createClient();
+    if (!supabase) {
+      setLinkMessage({
+        type: "error",
+        text: "Supabase が設定されていません。",
+      });
+      return;
+    }
+
+    setIsLinking(true);
+    try {
+      const { error } = await supabase.auth.updateUser({
+        email: linkEmail.trim(),
+        password: linkPassword,
+      });
+      if (error) {
+        throw error;
+      }
+
+      setLinkMessage({
+        type: "success",
+        text: "メールアドレスを連携しました！確認メールが届いた場合はリンクを開いて完了してください。データとフレンドはそのまま引き継がれます。",
+      });
+      setLinkPassword("");
+      onAccountLinked?.();
+    } catch (err) {
+      setLinkMessage({
+        type: "error",
+        text:
+          (err as Error).message ||
+          "アカウント連携に失敗しました。別のメールアドレスをお試しください。",
+      });
+    } finally {
+      setIsLinking(false);
+    }
+  };
+
+  const headerTitle =
+    view === "edit"
+      ? "プロフィール編集"
+      : view === "link"
+        ? "メールアドレスでアカウント連携"
+        : view === "signout"
+          ? "ログアウトの確認"
+          : "アカウント";
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 backdrop-blur-md sm:items-center sm:p-4"
+      onClick={() => {
+        if (!busy) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="アカウントメニュー"
+    >
+      <div
+        className="liquid-sheet w-full max-w-sm overflow-hidden rounded-[30px] p-5 text-white"
+        style={{
+          marginBottom: "env(safe-area-inset-bottom, 0px)",
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            {view !== "menu" && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setView("menu");
+                  setEditMessage(null);
+                  setLinkMessage(null);
+                }}
+                aria-label="戻る"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white/75 transition hover:bg-white/20 hover:text-white disabled:opacity-50 cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <h2 className="text-sm font-bold tracking-tight text-white/90">
+              {headerTitle}
+            </h2>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            aria-label="閉じる"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/75 transition hover:bg-white/20 hover:text-white disabled:opacity-50 cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* VIEW 1: MAIN MENU */}
+        {view === "menu" && (
+          <>
+            {/* Profile Summary Card */}
+            <div className="liquid-card mb-4 flex items-center gap-3.5 rounded-2xl p-3.5">
+              <ProfileAvatar profile={profile} className="h-11 w-11 text-base" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold text-white">
+                  {displayName}
+                </p>
+                <p className="truncate text-xs text-white/55">
+                  @{profile.username} ・ {songCount}曲
+                </p>
+                {mode === "local" ? (
+                  <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/75">
+                    <Disc3 className="h-3 w-3" />
+                    ローカルモード
+                  </div>
+                ) : isAnonymous ? (
+                  <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200 ring-1 ring-amber-400/30">
+                    <Sparkles className="h-3 w-3" />
+                    ゲスト利用中
+                  </div>
+                ) : (
+                  <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-400/25">
+                    <Cloud className="h-3 w-3" />
+                    Cloud Sync 接続中
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Guest Account Linking CTA */}
+            {isAnonymous && (
+              <button
+                type="button"
+                onClick={() => setView("link")}
+                className="mb-3 flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/12 px-3.5 py-3 text-left transition hover:bg-amber-500/20 cursor-pointer"
+              >
+                <div className="flex items-start gap-2.5">
+                  <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                  <div>
+                    <p className="text-xs font-bold text-amber-100">
+                      メールアドレスでアカウント連携
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-snug text-amber-200/75">
+                      別の端末でも引き継げるようにデータを保護します
+                    </p>
+                  </div>
+                </div>
+              </button>
+            )}
+
+            {/* Quick Actions */}
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditUsername(profile.username);
+                  setEditDisplayName(profile.display_name ?? "");
+                  setEditMessage(null);
+                  setView("edit");
+                }}
+                className="flex w-full items-center justify-between rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Pencil className="h-4 w-4 text-fuchsia-300" />
+                  ハンドル・ニックネームを変更
+                </span>
+                <span className="max-w-[110px] truncate text-[11px] text-white/45">
+                  @{profile.username}
+                </span>
+              </button>
+
+              {onOpenFavoritePicker && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenFavoritePicker();
+                  }}
+                  className="flex w-full items-center justify-between gap-2 rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Sparkles className="h-4 w-4 text-rose-300" />
+                    お気に入りの曲
+                  </span>
+                  <span className="max-w-[130px] truncate text-[11px] text-white/55">
+                    {favoriteSong ? favoriteSong.title : "未設定"}
+                  </span>
+                </button>
+              )}
+
+              {favoriteSong?.artwork_url && onToggleFavoriteAvatar && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={useFavoriteAsAvatar}
+                  onClick={() => onToggleFavoriteAvatar(!useFavoriteAsAvatar)}
+                  className="flex w-full items-center justify-between gap-2 rounded-2xl bg-white/[0.06] px-3.5 py-2.5 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <ImageIcon className="h-4 w-4 text-amber-300" />
+                    ジャケットをアイコンにする
+                  </span>
+                  <span
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition ${
+                      useFavoriteAsAvatar ? "bg-rose-500" : "bg-white/20"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                        useFavoriteAsAvatar ? "translate-x-4.5" : "translate-x-1"
+                      }`}
+                    />
+                  </span>
+                </button>
+              )}
+
+              <Link
+                href={`/u/${profile.username}`}
+                onClick={onClose}
+                className="flex w-full items-center justify-between rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12]"
+              >
+                <span className="flex items-center gap-2.5">
+                  <ExternalLink className="h-4 w-4 text-sky-300" />
+                  公開プロフィールを開く
+                </span>
+                <span className="max-w-[110px] truncate text-[11px] text-white/45">
+                  /u/{profile.username}
+                </span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenShareHub();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
+              >
+                <Share2 className="h-4 w-4 text-rose-300" />
+                シェアスタジオを開く
+              </button>
+            </div>
+
+            {/* Destructive / Auth Section */}
+            <div className="mt-4 border-t border-white/10 pt-3.5">
+              {mode === "local" ? (
+                <Link
+                  href="/login"
+                  onClick={onClose}
+                  className="liquid-cta flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-white"
+                >
+                  クラウドにログイン
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setView("signout")}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-500/12 px-4 py-2.5 text-xs font-semibold text-rose-300 ring-1 ring-rose-400/20 transition hover:bg-rose-500/22 hover:text-rose-200 cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  ログアウト
+                </button>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* VIEW 2: PROFILE EDIT */}
+        {view === "edit" && (
+          <form onSubmit={handleSaveProfile} className="space-y-3.5">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-white/75">
+                ニックネーム
+              </label>
+              <input
+                type="text"
+                value={editDisplayName}
+                onChange={(e) => setEditDisplayName(e.target.value)}
+                placeholder="例: ハル"
+                maxLength={32}
+                className="w-full rounded-2xl border border-white/15 bg-white/[0.05] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-white/75">
+                ハンドル（@ID）
+              </label>
+              <div className="relative">
+                <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
+                <input
+                  type="text"
+                  value={editUsername}
+                  onChange={(e) => setEditUsername(e.target.value)}
+                  placeholder="例: music_lover"
+                  minLength={2}
+                  maxLength={24}
+                  required
+                  className="w-full rounded-2xl border border-white/15 bg-white/[0.05] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
+                />
+              </div>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-white/45">
+                半角英数字・`_`・`-`（2〜24文字）。フレンド検索や公開URL（`/u/ハンドル`）に使われます。
+              </p>
+            </div>
+
+            {editMessage && (
+              <p
+                className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
+                  editMessage.type === "error"
+                    ? "bg-red-500/15 text-red-300"
+                    : "bg-emerald-500/15 text-emerald-300"
+                }`}
+              >
+                {editMessage.text}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSavingProfile}
+              className="liquid-cta flex w-full items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold text-white transition active:scale-95 disabled:opacity-60 cursor-pointer"
+            >
+              {isSavingProfile ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Check className="h-3.5 w-3.5" />
+              )}
+              変更を保存
+            </button>
+          </form>
+        )}
+
+        {/* VIEW 3: ACCOUNT LINKING (GUEST -> EMAIL) */}
+        {view === "link" && (
+          <form onSubmit={handleLinkEmail} className="space-y-3.5">
+            <p className="rounded-2xl bg-white/[0.05] p-3 text-xs leading-relaxed text-white/70">
+              メールアドレスとパスワードを設定すると、今の曲データやフレンドをそのまま残して別端末からもログインできるようになります。
+            </p>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-white/75">
+                メールアドレス
+              </label>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
+                <input
+                  type="email"
+                  value={linkEmail}
+                  onChange={(e) => setLinkEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  required
+                  className="w-full rounded-2xl border border-white/15 bg-white/[0.05] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-white/75">
+                パスワード（6文字以上）
+              </label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
+                <input
+                  type="password"
+                  value={linkPassword}
+                  onChange={(e) => setLinkPassword(e.target.value)}
+                  placeholder="6文字以上"
+                  minLength={6}
+                  required
+                  className="w-full rounded-2xl border border-white/15 bg-white/[0.05] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {linkMessage && (
+              <p
+                className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
+                  linkMessage.type === "error"
+                    ? "bg-red-500/15 text-red-300"
+                    : "bg-emerald-500/15 text-emerald-300"
+                }`}
+              >
+                {linkMessage.text}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={isLinking}
+              className="liquid-cta flex w-full items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold text-white transition active:scale-95 disabled:opacity-60 cursor-pointer"
+            >
+              {isLinking ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Link2 className="h-3.5 w-3.5" />
+              )}
+              このメールアドレスで連携する
+            </button>
+          </form>
+        )}
+
+        {/* VIEW 4: SIGN OUT CONFIRM */}
+        {view === "signout" && (
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-white/[0.05] p-4">
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
+                {isAnonymous && (
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-amber-300" />
+                )}
+                ログアウトしますか？
+              </p>
+              {isAnonymous ? (
+                <p className="mt-1.5 text-xs leading-relaxed text-amber-200/85">
+                  まだメールアドレス連携をしていないため、ログアウトするとこのゲストアカウント（記録した曲・フレンド）には戻れなくなります。
+                </p>
+              ) : (
+                <p className="mt-1.5 text-xs leading-relaxed text-white/65">
+                  記録した曲データはクラウドに保存されているため、同じアカウントで再ログインすればいつでも復元できます。
+                </p>
+              )}
+            </div>
+
+            {isAnonymous && (
+              <button
+                type="button"
+                disabled={isSigningOut}
+                onClick={() => setView("link")}
+                className="liquid-cta flex w-full items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold text-white transition active:scale-95 disabled:opacity-50 cursor-pointer"
+              >
+                <Link2 className="h-3.5 w-3.5" />
+                先にメールアドレスで連携する
+              </button>
+            )}
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={isSigningOut}
+                onClick={() => setView("menu")}
+                className="liquid-pill rounded-full py-2.5 text-xs font-semibold text-white/90 transition active:scale-95 disabled:opacity-50 cursor-pointer"
+              >
+                キャンセル
+              </button>
+              <button
+                type="button"
+                disabled={isSigningOut}
+                onClick={handleConfirmSignOut}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-500 py-2.5 text-xs font-semibold text-white shadow-lg shadow-rose-500/30 transition hover:bg-rose-400 active:scale-95 disabled:opacity-60 cursor-pointer"
+              >
+                {isSigningOut ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    処理中...
+                  </>
+                ) : (
+                  <>
+                    <LogOut className="h-3.5 w-3.5" />
+                    ログアウトする
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

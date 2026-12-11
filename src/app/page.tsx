@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { DEMO_PROFILE, SEED_SONGS } from "@/data/seedSongs";
+import { AuthStartScreen } from "@/components/auth/AuthStartScreen";
 import { SongList } from "@/components/songs/SongList";
 import type { Profile, SongLog } from "@/types/song";
 
@@ -27,15 +27,26 @@ export default async function HomePage() {
             .order("created_at", { ascending: false }),
         ]);
 
+        const fallbackProfile: Profile = {
+          id: user.id,
+          username: `guest_${user.id.replace(/-/g, "").slice(0, 8)}`,
+          display_name: user.is_anonymous ? "ゲスト" : "Sounday",
+          is_public: true,
+          created_at: user.created_at ?? new Date().toISOString(),
+        };
+
         return (
           <SongList
             mode="supabase"
             isSupabaseReady={true}
-            profile={(profile as Profile | null) ?? null}
+            isAnonymous={Boolean(user.is_anonymous)}
+            profile={(profile as Profile | null) ?? fallbackProfile}
             initialSongs={(songs as SongLog[] | null) ?? []}
           />
         );
       }
+
+      return <AuthStartScreen defaultTab="signup" />;
     }
   }
 
@@ -43,8 +54,7 @@ export default async function HomePage() {
     <SongList
       mode="local"
       isSupabaseReady={supabaseReady}
-      profile={DEMO_PROFILE}
-      initialSongs={SEED_SONGS}
+      initialSongs={[]}
     />
   );
 }

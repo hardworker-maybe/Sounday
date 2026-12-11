@@ -65,7 +65,7 @@ export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
             className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            新しく聞いた曲☆ に戻る
+            Sounday に戻る
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -80,7 +80,7 @@ export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
                     dateLabel: date,
                   })
                 }
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-fuchsia-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-md shadow-rose-500/25 transition hover:brightness-110 cursor-pointer sm:flex-none sm:py-2"
+                className="liquid-cta inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold cursor-pointer sm:flex-none sm:py-2"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 共有カードを生成
@@ -89,7 +89,7 @@ export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
             <ShareButton
               path={`/share/day/${date}`}
               label="URLコピー"
-              shareText={`${formattedDate} に新しく聴いた曲☆（${songs.length}曲）`}
+              shareText={`${formattedDate} に聴いた曲（${songs.length}曲）| Sounday`}
               showXShare={true}
             />
           </div>

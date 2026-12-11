@@ -21,6 +21,7 @@ import {
 import type { ITunesTrack, SongLog, SongLogInput } from "@/types/song";
 import { AudioPreviewPlayer } from "./AudioPreviewPlayer";
 import { ShareButton } from "@/components/share/ShareButton";
+import { useTheme } from "@/components/theme/ThemeProvider";
 
 interface SongDetailModalProps {
   song: SongLog | null;
@@ -44,6 +45,7 @@ export function SongDetailModal({
   onQuickEnrich,
   onOpenShareCard,
 }: SongDetailModalProps) {
+  const { theme } = useTheme();
   const [showDeepMemo, setShowDeepMemo] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -132,9 +134,17 @@ export function SongDetailModal({
             <img
               src={song.artwork_url}
               alt=""
-              className="h-full w-full scale-125 object-cover opacity-30 blur-3xl"
+              className={`h-full w-full scale-125 object-cover blur-3xl ${
+                theme.mode === "light" ? "opacity-14" : "opacity-30"
+              }`}
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-[#111119]/70 to-[#111119]" />
+            <div
+              className={`absolute inset-0 bg-gradient-to-b ${
+                theme.mode === "light"
+                  ? "from-white/30 via-white/75 to-white"
+                  : "from-black/20 via-[#111119]/70 to-[#111119]"
+              }`}
+            />
           </div>
         )}
 
@@ -359,7 +369,7 @@ export function SongDetailModal({
                 <button
                   type="button"
                   onClick={() => onOpenShareCard(song)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-fuchsia-600 px-3.5 py-2 text-xs font-semibold text-white shadow-md shadow-rose-500/20 transition hover:brightness-110 cursor-pointer"
+                  className="liquid-cta inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   共有カード生成
@@ -368,13 +378,13 @@ export function SongDetailModal({
               <ShareButton
                 path={`/share/${song.id}`}
                 label="URLコピー"
-                shareText={`新しく聞いた曲☆ 「${song.title}」${
+                shareText={`Sounday 「${song.title}」${
                   song.artist ? ` - ${song.artist}` : ""
                 }`}
               />
               <Link
                 href={`/share/${song.id}`}
-                className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
+                className="liquid-pill inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-medium text-white transition"
               >
                 シェアページ
                 <ExternalLink className="h-3 w-3" />
@@ -387,7 +397,7 @@ export function SongDetailModal({
                   <button
                     type="button"
                     onClick={() => onEdit(song)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-zinc-100 transition hover:bg-white/10 cursor-pointer"
+                    className="liquid-pill inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                     編集

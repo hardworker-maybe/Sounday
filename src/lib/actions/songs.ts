@@ -216,3 +216,58 @@ export async function updateProfileVisibilityAction(
   revalidatePath("/");
   return { data: data as Profile };
 }
+
+export async function updateProfileAction(input: {
+  username: string;
+  display_name: string | null;
+}): Promise<{ data?: Profile; error?: string }> {
+  const supabase = await createClient();
+  if (!supabase) {
+    return { error: "Supabase is not configured" };
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "ログインが必要です" };
+  }
+
+  const cleanUsername = input.username
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "");
+
+  if (cleanUsername.length < 2 || cleanUsername.length > 24) {
+    return {
+      error: "ハンドルは2〜24文字の半角英数字・ハイフン・アンダースコアで入力してください",
+    };
+  }
+
+  const cleanDisplayName = input.display_name?.trim().slice(0, 32) || null;
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .upsert(
+      {
+        id: user.id,
+        username: cleanUsername,
+        display_name: cleanDisplayName,
+      },
+      { onConflict: "id" }
+    )
+    .select("*")
+    .single();
+
+  if (error) {
+    if (error.code === "23505") {
+      return { error: "このハンドルはすでに他のユーザーに使われています" };
+    }
+    return { error: error.message };
+  }
+
+  revalidatePath("/");
+  revalidatePath(`/u/${cleanUsername}`);
+  return { data: data as Profile };
+}

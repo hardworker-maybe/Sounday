@@ -296,7 +296,7 @@ export function SongFormModal({
 
             {/* Suggest Dropdown */}
             {showSuggestions && suggestions.length > 0 && (
-              <div className="absolute z-20 mt-2 max-h-72 w-full overflow-y-auto rounded-2xl border border-white/15 bg-[#181824] p-1.5 shadow-2xl">
+              <div className="liquid-sheet absolute z-20 mt-2 max-h-72 w-full overflow-y-auto rounded-2xl p-1.5 shadow-2xl">
                 <div className="flex items-center justify-between px-2.5 py-1 text-[11px] text-zinc-400">
                   <span>iTunes 検索候補（クリックで自動入力）</span>
                   <button
@@ -314,7 +314,7 @@ export function SongFormModal({
                     onClick={() => handleSelectSuggestion(track)}
                     className="flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-white/10 cursor-pointer"
                   >
-                    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-zinc-800">
+                    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-white/10">
                       {track.artworkUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -454,7 +454,7 @@ export function SongFormModal({
                   {isPublic ? (
                     <>
                       <Globe className="h-4 w-4 text-emerald-400" />
-                      公開リストに表示
+                      公開マイリストに表示
                     </>
                   ) : (
                     <>
@@ -620,14 +620,14 @@ export function SongFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-white/10 cursor-pointer"
+              className="liquid-pill rounded-2xl px-4 py-2.5 text-sm font-medium text-white transition cursor-pointer"
             >
               キャンセル
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-rose-500 to-fuchsia-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-500/25 transition hover:brightness-110 disabled:opacity-50 cursor-pointer"
+              className="liquid-cta inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-semibold disabled:opacity-50 cursor-pointer"
             >
               {isSaving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
