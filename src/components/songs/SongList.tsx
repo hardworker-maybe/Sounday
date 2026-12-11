@@ -1301,9 +1301,9 @@ export function SongList({
                         <button
                           type="button"
                           onClick={openRecordModal}
-                          className="liquid-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white cursor-pointer"
+                          className="liquid-cta inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold text-white cursor-pointer"
                         >
-                          <Plus className="h-3.5 w-3.5" />
+                          <Plus className="h-3.5 w-3.5 shrink-0" />
                           {activeSpotlightDate === todayIso
                             ? t("songs.recordFirstToday")
                             : t("songs.recordOnThisDay")}
@@ -1313,11 +1313,11 @@ export function SongList({
                         <button
                           type="button"
                           onClick={() => setSpotlightDate(prevRecordedDate)}
-                          className="liquid-pill inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-xs font-semibold text-white/85 transition active:scale-95 cursor-pointer"
+                          className="liquid-pill inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold text-white/85 tabular-nums transition active:scale-95 cursor-pointer"
                         >
-                          <ChevronLeft className="h-3.5 w-3.5" />
+                          <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
                           {t("songs.viewPreviousRecord", {
-                            date: formatDayHeading(prevRecordedDate),
+                            date: prevRecordedDate.replace(/-/g, "/"),
                           })}
                         </button>
                       )}

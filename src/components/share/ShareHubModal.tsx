@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Calendar,
   Check,
+  ChevronDown,
   ChevronRight,
   Disc3,
   ExternalLink,
@@ -18,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { LiquidCalendarModal } from "@/components/songs/LiquidCalendarModal";
 import { formatDateWithWeekday } from "@/lib/i18n/format";
 import type { Profile, SongLog } from "@/types/song";
 import type { ShareCardPayload } from "@/lib/shareCardCanvas";
@@ -45,9 +47,17 @@ export function ShareHubModal({
 }: ShareHubModalProps) {
   const { locale, t } = useI18n();
   const [selectedDate, setSelectedDate] = useState<string>("");
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [selectedSongId, setSelectedSongId] = useState<string>("");
   const [songQuery, setSongQuery] = useState<string>("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const todayIso = useMemo(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+      now.getDate()
+    ).padStart(2, "0")}`;
+  }, []);
 
   const filteredSongs = useMemo(() => {
     const q = songQuery.trim().toLowerCase();
@@ -70,15 +80,26 @@ export function ShareHubModal({
     return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
   }, [songs]);
 
+  const songCountByDate = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const [date, list] of datesGrouped) {
+      map.set(date, list.length);
+    }
+    return map;
+  }, [datesGrouped]);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      queueMicrotask(() => setIsCalendarOpen(false));
+      return;
+    }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !isCalendarOpen) onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, isCalendarOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -122,6 +143,7 @@ export function ShareHubModal({
   };
 
   return (
+    <>
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-md sm:items-center sm:p-4"
       onClick={onClose}
@@ -290,26 +312,21 @@ export function ShareHubModal({
               </p>
             ) : (
               <>
-                {/* Horizontal scrollable date chips for mobile */}
-                <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
-                  {datesGrouped.map(([date, list]) => {
-                    const active = date === activeDate;
-                    return (
-                      <button
-                        key={date}
-                        type="button"
-                        onClick={() => setSelectedDate(date)}
-                        className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                          active
-                            ? "liquid-pill-active"
-                            : "liquid-pill text-zinc-300"
-                        }`}
-                      >
-                        {formatDateWithWeekday(date, locale)}
-                        <span className="ml-1 opacity-75">({list.length})</span>
-                      </button>
-                    );
-                  })}
+                {/* Single date picker pill that opens calendar */}
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsCalendarOpen(true)}
+                    className="liquid-pill group inline-flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold text-white transition active:scale-[0.99] cursor-pointer"
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      <Calendar className="h-3.5 w-3.5 shrink-0 text-rose-300" />
+                      <span className="truncate tabular-nums">
+                        {formatDateWithWeekday(activeDate, locale)}
+                      </span>
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-white/55 transition group-hover:translate-y-0.5 group-hover:text-white" />
+                  </button>
                 </div>
 
                 {/* Selected day preview pill */}
@@ -471,5 +488,16 @@ export function ShareHubModal({
         </div>
       </div>
     </div>
+
+    <LiquidCalendarModal
+      isOpen={isCalendarOpen}
+      selectedDate={activeDate}
+      todayIso={todayIso}
+      songCountByDate={songCountByDate}
+      onlyRecordedDates
+      onSelectDate={(iso) => setSelectedDate(iso)}
+      onClose={() => setIsCalendarOpen(false)}
+    />
+    </>
   );
 }

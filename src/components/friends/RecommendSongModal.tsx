@@ -21,6 +21,7 @@ interface RecommendSongModalProps {
   friends: Profile[];
   mySongs: SongLog[];
   initialRecipientId?: string | null;
+  sentTodayRecipientIds?: Set<string>;
   onClose: () => void;
   onSubmit: (input: FriendRecommendationInput) => Promise<void>;
 }
@@ -38,6 +39,7 @@ export function RecommendSongModal({
   friends,
   mySongs,
   initialRecipientId,
+  sentTodayRecipientIds,
   onClose,
   onSubmit,
 }: RecommendSongModalProps) {
@@ -57,7 +59,11 @@ export function RecommendSongModal({
   useEffect(() => {
     if (!isOpen) return;
     queueMicrotask(() => {
-      setRecipientId(initialRecipientId || friends[0]?.id || "");
+      const preferred =
+        initialRecipientId && !sentTodayRecipientIds?.has(initialRecipientId)
+          ? initialRecipientId
+          : friends.find((f) => !sentTodayRecipientIds?.has(f.id))?.id || "";
+      setRecipientId(preferred);
       setSelectedTrack(null);
       setMessage("");
       setMyFilter("");
@@ -66,7 +72,7 @@ export function RecommendSongModal({
       setError(null);
       setSourceTab(mySongs.length > 0 ? "mine" : "search");
     });
-  }, [isOpen, initialRecipientId, friends, mySongs.length]);
+  }, [isOpen, initialRecipientId, sentTodayRecipientIds, friends, mySongs.length]);
 
   useEffect(() => {
     if (!isOpen || sourceTab !== "search") return;
@@ -113,6 +119,10 @@ export function RecommendSongModal({
   const handleSend = async () => {
     if (!recipientId) {
       setError(t("friends.recErrorNoFriend"));
+      return;
+    }
+    if (sentTodayRecipientIds?.has(recipientId)) {
+      setError(t("friends.toastDailyLimit"));
       return;
     }
     if (!selectedTrack) {
@@ -187,28 +197,44 @@ export function RecommendSongModal({
             ) : (
               <div className="flex flex-wrap gap-2">
                 {friends.map((f) => {
-                  const active = recipientId === f.id;
+                  const alreadySent = sentTodayRecipientIds?.has(f.id) ?? false;
+                  const active = recipientId === f.id && !alreadySent;
                   return (
                     <button
                       key={f.id}
                       type="button"
+                      disabled={alreadySent}
+                      title={
+                        alreadySent
+                          ? t("friends.sentTodayLimitTitle")
+                          : undefined
+                      }
                       onClick={() => setRecipientId(f.id)}
-                      className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                        active
-                          ? "liquid-pill-active"
-                          : "bg-white/10 text-white/80 hover:bg-white/16"
+                      className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                        alreadySent
+                          ? "bg-white/6 text-white/35 cursor-not-allowed"
+                          : active
+                            ? "liquid-pill-active cursor-pointer"
+                            : "bg-white/10 text-white/80 hover:bg-white/16 cursor-pointer"
                       }`}
                     >
                       <span
                         className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${
-                          active
-                            ? "bg-black/15 text-zinc-900"
-                            : "bg-rose-500/30 text-rose-100"
+                          alreadySent
+                            ? "bg-white/10 text-white/40"
+                            : active
+                              ? "bg-black/15 text-zinc-900"
+                              : "bg-rose-500/30 text-rose-100"
                         }`}
                       >
                         {getProfileInitial(f)}
                       </span>
                       <span>{f.display_name || f.username}</span>
+                      {alreadySent && (
+                        <span className="text-[10px] text-white/45">
+                          ({t("friends.sentTodayShort")})
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -463,7 +489,12 @@ export function RecommendSongModal({
           </button>
           <button
             type="button"
-            disabled={isSending || !recipientId || !selectedTrack}
+            disabled={
+              isSending ||
+              !recipientId ||
+              Boolean(sentTodayRecipientIds?.has(recipientId)) ||
+              !selectedTrack
+            }
             onClick={handleSend}
             className="liquid-cta inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold text-white disabled:opacity-45 cursor-pointer"
           >

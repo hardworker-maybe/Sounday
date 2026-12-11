@@ -201,10 +201,12 @@ export function FriendsView({
     () => data.receivedRecommendations.filter((r) => !r.is_read).length,
     [data.receivedRecommendations]
   );
-  const hasSentRecommendationToday = useMemo(
+  const sentTodayRecipientIds = useMemo(
     () =>
-      data.sentRecommendations.some(
-        (r) => toLocalDateIso(r.created_at) === todayIso
+      new Set(
+        data.sentRecommendations
+          .filter((r) => toLocalDateIso(r.created_at) === todayIso)
+          .map((r) => r.recipient_id)
       ),
     [data.sentRecommendations, todayIso]
   );
@@ -597,7 +599,7 @@ export function FriendsView({
   };
 
   const handleSendRecommendation = async (input: FriendRecommendationInput) => {
-    if (hasSentRecommendationToday) {
+    if (sentTodayRecipientIds.has(input.recipient_id)) {
       throw new Error(t("friends.toastDailyLimit"));
     }
 
@@ -1374,30 +1376,36 @@ export function FriendsView({
                             </button>
                           )}
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (hasSentRecommendationToday) {
-                                onShowToast(t("friends.toastDailyLimit"));
-                                return;
-                              }
-                              setRecTargetFriendId(f.id);
-                              setIsRecModalOpen(true);
-                            }}
-                            title={
-                              hasSentRecommendationToday
-                                ? t("friends.sentTodayLimitTitle")
-                                : t("friends.sendRecTitle")
-                            }
-                            aria-label={t("friends.sendRecAria")}
-                            className={`rounded-full p-2 transition cursor-pointer ${
-                              hasSentRecommendationToday
-                                ? "bg-white/6 text-white/30"
-                                : "bg-white/12 text-white/85 hover:bg-white/22"
-                            }`}
-                          >
-                            <Send className="h-3.5 w-3.5" />
-                          </button>
+                          {(() => {
+                            const sentTodayToFriend =
+                              sentTodayRecipientIds.has(f.id);
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (sentTodayToFriend) {
+                                    onShowToast(t("friends.toastDailyLimit"));
+                                    return;
+                                  }
+                                  setRecTargetFriendId(f.id);
+                                  setIsRecModalOpen(true);
+                                }}
+                                title={
+                                  sentTodayToFriend
+                                    ? t("friends.sentTodayLimitTitle")
+                                    : t("friends.sendRecTitle")
+                                }
+                                aria-label={t("friends.sendRecAria")}
+                                className={`rounded-full p-2 transition cursor-pointer ${
+                                  sentTodayToFriend
+                                    ? "bg-white/6 text-white/30"
+                                    : "bg-white/12 text-white/85 hover:bg-white/22"
+                                }`}
+                              >
+                                <Send className="h-3.5 w-3.5" />
+                              </button>
+                            );
+                          })()}
                         </div>
                       </div>
                     );
@@ -1470,7 +1478,9 @@ export function FriendsView({
             tasteMatch={
               activeFriend ? tasteMatches.get(activeFriend.id) ?? null : null
             }
-            hasSentRecommendationToday={hasSentRecommendationToday}
+            hasSentRecommendationToday={
+              activeFriend ? sentTodayRecipientIds.has(activeFriend.id) : false
+            }
             playingSongId={playingSongId}
             isAudioPlaying={isAudioPlaying}
             onClose={() => setProfileModalFriendshipId(null)}
@@ -1484,7 +1494,7 @@ export function FriendsView({
               )
             }
             onOpenRecommend={(friendId) => {
-              if (hasSentRecommendationToday) {
+              if (sentTodayRecipientIds.has(friendId)) {
                 onShowToast(t("friends.toastDailyLimit"));
                 return;
               }
@@ -1524,6 +1534,7 @@ export function FriendsView({
         friends={data.friends.map((f) => f.friend)}
         mySongs={mySongs}
         initialRecipientId={recTargetFriendId}
+        sentTodayRecipientIds={sentTodayRecipientIds}
         onClose={() => setIsRecModalOpen(false)}
         onSubmit={handleSendRecommendation}
       />

@@ -400,7 +400,7 @@ export async function sendRecommendationAction(
     return { error: t("errors.loginRequired") };
   }
 
-  // Enforce 1 recommendation per day (JST)
+  // Enforce 1 recommendation per friend per day (JST)
   const nowJst = new Date(Date.now() + 9 * 60 * 60 * 1000);
   const yyyy = nowJst.getUTCFullYear();
   const mm = String(nowJst.getUTCMonth() + 1).padStart(2, "0");
@@ -411,6 +411,7 @@ export async function sendRecommendationAction(
     .from("friend_recommendations")
     .select("id", { count: "exact", head: true })
     .eq("sender_id", user.id)
+    .eq("recipient_id", input.recipient_id)
     .gte("created_at", startOfTodayJstIso);
 
   if (countErr) {
