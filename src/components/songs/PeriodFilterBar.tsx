@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarRange, Check, ChevronDown, X } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import type { Locale } from "@/lib/i18n/config";
+import type { Translator } from "@/lib/i18n/dictionaries";
+import { formatYmString } from "@/lib/i18n/format";
 import type { SongLog } from "@/types/song";
 
 export type PeriodFilter =
@@ -59,30 +63,36 @@ function formatShortDate(iso: string): string {
   return `${Number(m)}/${Number(d)}`;
 }
 
-export function formatMonthChip(monthKey: string): string {
-  const [y, m] = monthKey.split("-");
-  return `${y}年${Number(m)}月`;
+export function formatMonthChip(monthKey: string, locale: Locale = "ja"): string {
+  return formatYmString(monthKey, locale);
 }
 
 export function formatPeriodLabel(
   filter: PeriodFilter,
   currentMonth: string,
-  options?: { explicitMonth?: boolean }
+  options?: { explicitMonth?: boolean; locale?: Locale; t?: Translator }
 ): string {
-  if (filter.mode === "all") return "全期間";
+  const locale = options?.locale ?? "ja";
+  const t = options?.t;
+  if (filter.mode === "all") return t ? t("period.allTime") : "全期間";
   if (filter.mode === "thisMonth") {
-    return options?.explicitMonth ? formatMonthChip(currentMonth) : "今月";
+    return options?.explicitMonth
+      ? formatMonthChip(currentMonth, locale)
+      : t
+        ? t("period.thisMonth")
+        : "今月";
   }
   const fullMonth = isFullMonthRange(filter.startDate, filter.endDate);
-  if (fullMonth) return formatMonthChip(fullMonth);
+  if (fullMonth) return formatMonthChip(fullMonth, locale);
+  const sep = locale === "en" ? " – " : "〜";
   if (filter.startDate && filter.endDate) {
-    return `${formatShortDate(filter.startDate)}〜${formatShortDate(
+    return `${formatShortDate(filter.startDate)}${sep}${formatShortDate(
       filter.endDate
     )}`;
   }
-  if (filter.startDate) return `${formatShortDate(filter.startDate)}〜`;
-  if (filter.endDate) return `〜${formatShortDate(filter.endDate)}`;
-  return "期間を指定";
+  if (filter.startDate) return `${formatShortDate(filter.startDate)}${sep}`;
+  if (filter.endDate) return `${sep}${formatShortDate(filter.endDate)}`;
+  return t ? t("period.customRange") : "期間を指定";
 }
 
 export function formatPeriodDateStamp(
@@ -130,6 +140,7 @@ export function PeriodFilterBar({
   todayIso,
   onChange,
 }: PeriodFilterBarProps) {
+  const { locale, t } = useI18n();
   const [isPickerOpen, setIsPickerOpen] = useState(false);
 
   const defaultRange = getMonthRange(currentMonth);
@@ -196,8 +207,8 @@ export function PeriodFilterBar({
 
   const customButtonLabel =
     value.mode === "custom"
-      ? formatPeriodLabel(value, currentMonth)
-      : "期間を指定";
+      ? formatPeriodLabel(value, currentMonth, { locale, t })
+      : t("period.customRange");
 
   const prevMonthKey = getPrevMonthKey(currentMonth);
   const prevMonthRange = getMonthRange(prevMonthKey);
@@ -210,7 +221,7 @@ export function PeriodFilterBar({
             onClick={() => setIsPickerOpen(false)}
             role="dialog"
             aria-modal="true"
-            aria-label="期間を指定"
+            aria-label={t("period.customRange")}
           >
             <div
               className="liquid-sheet relative w-full max-w-sm overflow-hidden rounded-t-[32px] p-5 pb-7 sm:rounded-[32px] sm:p-6"
@@ -226,13 +237,13 @@ export function PeriodFilterBar({
                 <div className="flex items-center gap-2">
                   <CalendarRange className="h-4 w-4 text-rose-300" />
                   <h3 className="text-base font-bold text-white">
-                    期間を指定
+                    {t("period.customRange")}
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsPickerOpen(false)}
-                  aria-label="閉じる"
+                  aria-label={t("common.close")}
                   className="liquid-pill flex h-8 w-8 items-center justify-center rounded-full text-white/75 transition hover:text-white cursor-pointer"
                 >
                   <X className="h-4 w-4" />
@@ -242,7 +253,7 @@ export function PeriodFilterBar({
               {/* Quick Presets */}
               <div className="mb-4">
                 <div className="mb-2 text-[11px] font-semibold text-white/55">
-                  クイック選択
+                  {t("period.quickSelect")}
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <button
@@ -252,7 +263,7 @@ export function PeriodFilterBar({
                     }
                     className="liquid-pill whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-semibold text-white/90 transition cursor-pointer"
                   >
-                    直近7日
+                    {t("period.last7Days")}
                   </button>
                   <button
                     type="button"
@@ -261,7 +272,7 @@ export function PeriodFilterBar({
                     }
                     className="liquid-pill whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-semibold text-white/90 transition cursor-pointer"
                   >
-                    直近30日
+                    {t("period.last30Days")}
                   </button>
                   <button
                     type="button"
@@ -273,7 +284,7 @@ export function PeriodFilterBar({
                     }
                     className="liquid-pill whitespace-nowrap rounded-xl px-2.5 py-2 text-xs font-semibold text-white/90 transition cursor-pointer"
                   >
-                    先月
+                    {t("period.lastMonth")}
                   </button>
                 </div>
               </div>
@@ -281,12 +292,12 @@ export function PeriodFilterBar({
               {/* Custom Date Inputs */}
               <div className="mb-4">
                 <div className="mb-2 text-[11px] font-semibold text-white/55">
-                  日付で指定
+                  {t("period.pickByDate")}
                 </div>
                 <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                   <div className="min-w-0">
                     <label className="mb-1 block text-[10px] font-medium text-white/50">
-                      開始日
+                      {t("period.startDate")}
                     </label>
                     <input
                       type="date"
@@ -296,11 +307,11 @@ export function PeriodFilterBar({
                     />
                   </div>
                   <span className="pt-4 text-xs font-semibold text-white/45">
-                    〜
+                    –
                   </span>
                   <div className="min-w-0">
                     <label className="mb-1 block text-[10px] font-medium text-white/50">
-                      終了日
+                      {t("period.endDate")}
                     </label>
                     <input
                       type="date"
@@ -316,7 +327,7 @@ export function PeriodFilterBar({
               {availableMonths.length > 0 && (
                 <div className="mb-5">
                   <div className="mb-2 text-[11px] font-semibold text-white/55">
-                    記録のある月から選ぶ
+                    {t("period.pickByMonth")}
                   </div>
                   <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
                     {availableMonths.map((month) => (
@@ -326,7 +337,7 @@ export function PeriodFilterBar({
                         onClick={() => selectQuickMonth(month)}
                         className="liquid-pill shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium text-white/90 transition cursor-pointer"
                       >
-                        {formatMonthChip(month)}
+                        {formatMonthChip(month, locale)}
                       </button>
                     ))}
                   </div>
@@ -340,7 +351,7 @@ export function PeriodFilterBar({
                   onClick={() => setIsPickerOpen(false)}
                   className="liquid-pill inline-flex items-center justify-center whitespace-nowrap rounded-2xl px-4 py-2.5 text-xs font-semibold text-white/85 transition cursor-pointer"
                 >
-                  キャンセル
+                  {t("common.cancel")}
                 </button>
                 <button
                   type="button"
@@ -348,7 +359,7 @@ export function PeriodFilterBar({
                   className="liquid-cta inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl px-4 py-2.5 text-xs font-bold text-white cursor-pointer"
                 >
                   <Check className="h-3.5 w-3.5 shrink-0" />
-                  この期間で表示
+                  {t("period.applyRange")}
                 </button>
               </div>
             </div>
@@ -372,7 +383,7 @@ export function PeriodFilterBar({
               : "liquid-pill text-white/80"
           }`}
         >
-          全期間
+          {t("period.allTime")}
         </button>
 
         <button
@@ -387,7 +398,7 @@ export function PeriodFilterBar({
               : "liquid-pill text-white/80"
           }`}
         >
-          今月
+          {t("period.thisMonth")}
         </button>
 
         <button

@@ -12,6 +12,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import type { FavoriteSong, ITunesTrack, SongLog } from "@/types/song";
 
 interface FavoriteSongPickerModalProps {
@@ -29,6 +30,7 @@ export function FavoriteSongPickerModal({
   onClose,
   onSave,
 }: FavoriteSongPickerModalProps) {
+  const { t } = useI18n();
   const [sourceTab, setSourceTab] = useState<"mine" | "search">("mine");
   const [myFilter, setMyFilter] = useState("");
   const [itunesQuery, setItunesQuery] = useState("");
@@ -117,17 +119,17 @@ export function FavoriteSongPickerModal({
             </span>
             <div>
               <h2 className="text-sm font-bold text-white">
-                自分のお気に入りの曲を設定
+                {t("friends.favPickerTitle")}
               </h2>
               <p className="text-[11px] text-white/55">
-                ふれんずがあなたのプロフィールを開いたときに表示されます
+                {t("friends.favPickerSubtitle")}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="閉じる"
+            aria-label={t("common.close")}
             className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/80 hover:bg-white/20 cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -161,7 +163,7 @@ export function FavoriteSongPickerModal({
                 <button
                   type="button"
                   onClick={() => setSelected(null)}
-                  aria-label="解除"
+                  aria-label={t("friends.favPickerRemoveAria")}
                   className="rounded-full bg-white/15 p-1.5 text-white/80 hover:bg-white/25 cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -178,7 +180,7 @@ export function FavoriteSongPickerModal({
                 >
                   <span className="flex items-center gap-1.5">
                     <ImageIcon className="h-3.5 w-3.5 text-amber-300" />
-                    このジャケットをアイコンにする
+                    {t("friends.favPickerUseAsAvatar")}
                   </span>
                   <span
                     className={`relative inline-flex h-4.5 w-8 shrink-0 items-center rounded-full transition ${
@@ -208,7 +210,7 @@ export function FavoriteSongPickerModal({
               }`}
             >
               <Library className="h-3 w-3" />
-              自分の記録
+              {t("friends.recTabMyLogs")}
             </button>
             <button
               type="button"
@@ -220,7 +222,7 @@ export function FavoriteSongPickerModal({
               }`}
             >
               <Search className="h-3 w-3" />
-              曲名検索
+              {t("friends.recTabSearch")}
             </button>
           </div>
 
@@ -232,7 +234,7 @@ export function FavoriteSongPickerModal({
                   type="text"
                   value={myFilter}
                   onChange={(e) => setMyFilter(e.target.value)}
-                  placeholder="自分の記録から絞り込み..."
+                  placeholder={t("friends.recFilterPlaceholder")}
                   className="w-full rounded-2xl bg-white/10 py-2 pr-3 pl-8 text-xs text-white placeholder-white/45 outline-none ring-1 ring-white/15 focus:ring-rose-400/60"
                 />
               </div>
@@ -299,7 +301,7 @@ export function FavoriteSongPickerModal({
                     setItunesQuery(val);
                     if (val.trim().length < 2) setItunesResults([]);
                   }}
-                  placeholder="曲名やアーティスト名で検索..."
+                  placeholder={t("friends.favPickerSearchPlaceholder")}
                   className="w-full rounded-2xl bg-white/10 py-2 pr-8 pl-8 text-xs text-white placeholder-white/45 outline-none ring-1 ring-white/15 focus:ring-rose-400/60"
                 />
                 {isSearching && (
@@ -364,7 +366,7 @@ export function FavoriteSongPickerModal({
               className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-semibold text-white/55 hover:bg-white/10 hover:text-rose-200 cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              未設定にする
+              {t("friends.favPickerUnset")}
             </button>
           ) : (
             <span />
@@ -376,7 +378,7 @@ export function FavoriteSongPickerModal({
               onClick={onClose}
               className="rounded-full bg-white/10 px-4 py-2 text-xs font-semibold text-white/80 hover:bg-white/15 cursor-pointer"
             >
-              キャンセル
+              {t("common.cancel")}
             </button>
             <button
               type="button"
@@ -385,7 +387,7 @@ export function FavoriteSongPickerModal({
               className="liquid-cta inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold text-white disabled:opacity-45 cursor-pointer"
             >
               {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              保存
+              {t("common.save")}
             </button>
           </div>
         </div>

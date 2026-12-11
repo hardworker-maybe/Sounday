@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getServerI18n } from "@/lib/i18n/server";
 import type { Profile, SongLog, SongLogInput } from "@/types/song";
 
 export async function createSongAction(
@@ -17,7 +18,8 @@ export async function createSongAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   const { data, error } = await supabase
@@ -61,7 +63,8 @@ export async function bulkCreateSongsAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   if (inputs.length === 0) {
@@ -111,7 +114,8 @@ export async function updateSongAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   const { data, error } = await supabase
@@ -169,7 +173,8 @@ export async function deleteSongAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   const { error } = await supabase
@@ -199,7 +204,8 @@ export async function updateProfileVisibilityAction(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   const { data, error } = await supabase
@@ -231,7 +237,8 @@ export async function updateProfileAction(input: {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "ログインが必要です" };
+    const { t } = await getServerI18n();
+    return { error: t("errors.loginRequired") };
   }
 
   const cleanUsername = input.username
@@ -240,8 +247,9 @@ export async function updateProfileAction(input: {
     .replace(/[^a-z0-9_-]/g, "");
 
   if (cleanUsername.length < 2 || cleanUsername.length > 24) {
+    const { t } = await getServerI18n();
     return {
-      error: "ハンドルは2〜24文字の半角英数字・ハイフン・アンダースコアで入力してください",
+      error: t("errors.handleValidation"),
     };
   }
 
@@ -262,7 +270,8 @@ export async function updateProfileAction(input: {
 
   if (error) {
     if (error.code === "23505") {
-      return { error: "このハンドルはすでに他のユーザーに使われています" };
+      const { t } = await getServerI18n();
+      return { error: t("errors.handleTaken") };
     }
     return { error: error.message };
   }

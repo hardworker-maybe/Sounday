@@ -2,6 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import {
+  formatDateWithWeekday,
+  formatYearMonth,
+  getWeekdayLabels,
+} from "@/lib/i18n/format";
+import { getIntlLocale } from "@/lib/i18n/config";
 
 interface LiquidCalendarModalProps {
   isOpen: boolean;
@@ -11,8 +18,6 @@ interface LiquidCalendarModalProps {
   onSelectDate: (isoDate: string) => void;
   onClose: () => void;
 }
-
-const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
 function toIsoDate(year: number, monthIndex: number, day: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(
@@ -28,6 +33,7 @@ export function LiquidCalendarModal({
   onSelectDate,
   onClose,
 }: LiquidCalendarModalProps) {
+  const { locale, t } = useI18n();
   const initialRef = selectedDate || todayIso;
   const [viewYear, setViewYear] = useState<number>(() =>
     Number(initialRef.slice(0, 4)) || new Date().getFullYear()
@@ -35,6 +41,18 @@ export function LiquidCalendarModal({
   const [viewMonth, setViewMonth] = useState<number>(() =>
     (Number(initialRef.slice(5, 7)) || new Date().getMonth() + 1) - 1
   );
+
+  const weekdays = useMemo(() => getWeekdayLabels(locale), [locale]);
+
+  const monthShortLabel = useMemo(() => {
+    const d = new Date(Date.UTC(viewYear, viewMonth, 1, 12, 0, 0));
+    return new Intl.DateTimeFormat(getIntlLocale(locale), {
+      month: locale === "ja" ? "numeric" : "short",
+      timeZone: "UTC",
+    })
+      .format(d)
+      .replace(/月$/, "");
+  }, [viewYear, viewMonth, locale]);
 
   // Sync calendar month whenever opened
   useEffect(() => {
@@ -110,7 +128,7 @@ export function LiquidCalendarModal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="日付カレンダー"
+      aria-label={t("calendar.ariaLabel")}
     >
       <div
         className="liquid-sheet relative w-full max-w-sm overflow-hidden rounded-t-[32px] p-5 pb-7 sm:rounded-[32px] sm:p-6"
@@ -127,20 +145,20 @@ export function LiquidCalendarModal({
             <button
               type="button"
               onClick={handlePrevMonth}
-              aria-label="前の月"
+              aria-label={t("calendar.prevMonthAria")}
               className="liquid-pill flex h-9 w-9 items-center justify-center rounded-full text-white transition active:scale-90 cursor-pointer"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
 
-            <h2 className="min-w-[112px] text-center text-base font-bold tracking-tight text-white tabular-nums">
-              {viewYear}年 {viewMonth + 1}月
+            <h2 className="min-w-[118px] text-center text-base font-bold tracking-tight text-white tabular-nums">
+              {formatYearMonth(viewYear, viewMonth, locale)}
             </h2>
 
             <button
               type="button"
               onClick={handleNextMonth}
-              aria-label="次の月"
+              aria-label={t("calendar.nextMonthAria")}
               className="liquid-pill flex h-9 w-9 items-center justify-center rounded-full text-white transition active:scale-90 cursor-pointer"
             >
               <ChevronRight className="h-4 w-4" />
@@ -153,12 +171,12 @@ export function LiquidCalendarModal({
               onClick={handleJumpToday}
               className="liquid-pill rounded-full px-3 py-1.5 text-xs font-semibold text-rose-200 transition active:scale-95 cursor-pointer"
             >
-              今日
+              {t("calendar.today")}
             </button>
             <button
               type="button"
               onClick={onClose}
-              aria-label="カレンダーを閉じる"
+              aria-label={t("calendar.closeAria")}
               className="liquid-pill flex h-8 w-8 items-center justify-center rounded-full text-white/75 transition hover:text-white cursor-pointer"
             >
               <X className="h-4 w-4" />
@@ -168,15 +186,15 @@ export function LiquidCalendarModal({
 
         {/* Weekday Labels */}
         <div className="mb-2 grid grid-cols-7 text-center text-[11px] font-semibold">
-          {WEEKDAYS.map((day, idx) => (
+          {weekdays.map((day, idx) => (
             <div
-              key={day}
+              key={`${day}-${idx}`}
               className={
                 idx === 0
                   ? "text-rose-300/80"
                   : idx === 6
-                  ? "text-sky-300/80"
-                  : "text-white/45"
+                    ? "text-sky-300/80"
+                    : "text-white/45"
               }
             >
               {day}
@@ -205,17 +223,17 @@ export function LiquidCalendarModal({
                   onSelectDate(iso);
                   onClose();
                 }}
-                aria-label={`${viewYear}年${viewMonth + 1}月${day}日${
-                  count > 0 ? ` (${count}曲)` : ""
+                aria-label={`${formatDateWithWeekday(iso, locale)}${
+                  count > 0 ? ` (${t("common.songsUnit", { count })})` : ""
                 }`}
                 className={`relative flex aspect-square flex-col items-center justify-center rounded-2xl text-sm font-semibold tabular-nums transition active:scale-90 cursor-pointer ${
                   isSelected
                     ? "liquid-pill-active"
                     : count > 0
-                    ? "border border-white/18 bg-white/[0.11] text-white hover:bg-white/[0.2]"
-                    : isToday
-                    ? "border border-rose-400/60 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20"
-                    : "text-white/60 hover:bg-white/[0.08] hover:text-white"
+                      ? "border border-white/18 bg-white/[0.11] text-white hover:bg-white/[0.2]"
+                      : isToday
+                        ? "border border-rose-400/60 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20"
+                        : "text-white/60 hover:bg-white/[0.08] hover:text-white"
                 }`}
               >
                 <span className="leading-none">{day}</span>
@@ -233,7 +251,8 @@ export function LiquidCalendarModal({
                           }`}
                         />
                       ))
-                    : isToday && !isSelected && (
+                    : isToday &&
+                      !isSelected && (
                         <span className="h-1 w-1 rounded-full bg-white/60" />
                       )}
                 </span>
@@ -245,19 +264,19 @@ export function LiquidCalendarModal({
         {/* Footer Month Summary */}
         <div className="mt-4 flex items-center justify-between border-t border-white/12 pt-3.5 text-xs text-white/65">
           <span>
-            {viewMonth + 1}月の記録：
+            {t("calendar.monthSummaryPrefix", { month: monthShortLabel })}
             <strong className="ml-1 font-bold text-white tabular-nums">
-              {monthStats.days}日
+              {t("common.daysUnit", { count: monthStats.days })}
             </strong>
             <span className="mx-1 text-white/35">·</span>
             <strong className="font-bold text-white tabular-nums">
-              {monthStats.totalSongs}曲
+              {t("common.songsUnit", { count: monthStats.totalSongs })}
             </strong>
           </span>
 
           <span className="inline-flex items-center gap-1.5 text-[11px] text-white/55">
             <span className="h-1.5 w-1.5 rounded-full bg-rose-400 shadow-[0_0_6px_rgba(251,113,133,0.9)]" />
-            記録あり
+            {t("calendar.hasRecords")}
           </span>
         </div>
       </div>

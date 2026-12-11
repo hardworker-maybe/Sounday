@@ -21,6 +21,8 @@ import {
   User,
   X,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import type { Profile } from "@/types/song";
 import { updateProfileAction } from "@/lib/actions/songs";
 import { createClient } from "@/lib/supabase/client";
@@ -76,6 +78,7 @@ export function ProfileAvatar({
 
   return (
     <span
+      data-keep-light-text
       className={`inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-rose-400/85 to-indigo-500/85 font-extrabold text-white ${className}`}
     >
       {getProfileInitial(profile)}
@@ -97,6 +100,7 @@ export function AccountMenuModal({
   onAccountLinked,
   onSignOut,
 }: AccountMenuModalProps) {
+  const { t } = useI18n();
   const [view, setView] = useState<ModalView>("menu");
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -174,7 +178,7 @@ export function AccountMenuModal({
     if (!/^[a-z0-9_-]{3,24}$/.test(normalizedUsername)) {
       setEditMessage({
         type: "error",
-        text: "ハンドルは3〜24文字の半角英数字・_・- で入力してください",
+        text: t("account.handleEditError"),
       });
       return;
     }
@@ -202,7 +206,8 @@ export function AccountMenuModal({
       if (res.data) {
         onProfileUpdated({
           ...res.data,
-          favorite_song: res.data.favorite_song ?? profile.favorite_song ?? null,
+          favorite_song:
+            res.data.favorite_song ?? profile.favorite_song ?? null,
         });
         setView("menu");
       }
@@ -219,7 +224,7 @@ export function AccountMenuModal({
     if (!supabase) {
       setLinkMessage({
         type: "error",
-        text: "Supabase が設定されていません。",
+        text: t("account.supabaseNotConfigured"),
       });
       return;
     }
@@ -236,16 +241,14 @@ export function AccountMenuModal({
 
       setLinkMessage({
         type: "success",
-        text: "メールアドレスを連携しました！確認メールが届いた場合はリンクを開いて完了してください。データとフレンドはそのまま引き継がれます。",
+        text: t("account.linkSuccess"),
       });
       setLinkPassword("");
       onAccountLinked?.();
     } catch (err) {
       setLinkMessage({
         type: "error",
-        text:
-          (err as Error).message ||
-          "アカウント連携に失敗しました。別のメールアドレスをお試しください。",
+        text: (err as Error).message || t("account.linkError"),
       });
     } finally {
       setIsLinking(false);
@@ -254,12 +257,12 @@ export function AccountMenuModal({
 
   const headerTitle =
     view === "edit"
-      ? "プロフィール編集"
+      ? t("account.titleEdit")
       : view === "link"
-        ? "メールアドレスでアカウント連携"
+        ? t("account.titleLink")
         : view === "signout"
-          ? "ログアウトの確認"
-          : "アカウント";
+          ? t("account.titleSignout")
+          : t("account.titleMenu");
 
   return (
     <div
@@ -269,10 +272,10 @@ export function AccountMenuModal({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="アカウントメニュー"
+      aria-label={t("nav.accountMenu")}
     >
       <div
-        className="liquid-sheet w-full max-w-sm overflow-hidden rounded-[30px] p-5 text-white"
+        className="liquid-sheet max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-[30px] p-5 text-white"
         style={{
           marginBottom: "env(safe-area-inset-bottom, 0px)",
         }}
@@ -290,7 +293,7 @@ export function AccountMenuModal({
                   setEditMessage(null);
                   setLinkMessage(null);
                 }}
-                aria-label="戻る"
+                aria-label={t("common.back")}
                 className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white/75 transition hover:bg-white/20 hover:text-white disabled:opacity-50 cursor-pointer"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
@@ -304,7 +307,7 @@ export function AccountMenuModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            aria-label="閉じる"
+            aria-label={t("common.close")}
             className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/75 transition hover:bg-white/20 hover:text-white disabled:opacity-50 cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -322,22 +325,23 @@ export function AccountMenuModal({
                   {displayName}
                 </p>
                 <p className="truncate text-xs text-white/55">
-                  @{profile.username} ・ {songCount}曲
+                  @{profile.username} ・{" "}
+                  {t("common.songsUnit", { count: songCount })}
                 </p>
                 {mode === "local" ? (
                   <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/75">
                     <Disc3 className="h-3 w-3" />
-                    ローカルモード
+                    {t("account.localMode")}
                   </div>
                 ) : isAnonymous ? (
                   <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200 ring-1 ring-amber-400/30">
                     <Sparkles className="h-3 w-3" />
-                    ゲスト利用中
+                    {t("account.guestMode")}
                   </div>
                 ) : (
                   <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-400/25">
                     <Cloud className="h-3 w-3" />
-                    Cloud Sync 接続中
+                    {t("account.cloudSyncConnected")}
                   </div>
                 )}
               </div>
@@ -354,10 +358,10 @@ export function AccountMenuModal({
                   <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
                   <div>
                     <p className="text-xs font-bold text-amber-100">
-                      メールアドレスでアカウント連携
+                      {t("account.linkEmailCtaTitle")}
                     </p>
                     <p className="mt-0.5 text-[11px] leading-snug text-amber-200/75">
-                      別の端末でも引き継げるようにデータを保護します
+                      {t("account.linkEmailCtaDesc")}
                     </p>
                   </div>
                 </div>
@@ -378,7 +382,7 @@ export function AccountMenuModal({
               >
                 <span className="flex items-center gap-2.5">
                   <Pencil className="h-4 w-4 text-fuchsia-300" />
-                  ハンドル・ニックネームを変更
+                  {t("account.editProfile")}
                 </span>
                 <span className="max-w-[110px] truncate text-[11px] text-white/45">
                   @{profile.username}
@@ -396,10 +400,10 @@ export function AccountMenuModal({
                 >
                   <span className="flex items-center gap-2.5">
                     <Sparkles className="h-4 w-4 text-rose-300" />
-                    お気に入りの曲
+                    {t("account.favoriteSong")}
                   </span>
                   <span className="max-w-[130px] truncate text-[11px] text-white/55">
-                    {favoriteSong ? favoriteSong.title : "未設定"}
+                    {favoriteSong ? favoriteSong.title : t("common.unset")}
                   </span>
                 </button>
               )}
@@ -414,7 +418,7 @@ export function AccountMenuModal({
                 >
                   <span className="flex items-center gap-2.5">
                     <ImageIcon className="h-4 w-4 text-amber-300" />
-                    ジャケットをアイコンにする
+                    {t("account.useCoverAsAvatar")}
                   </span>
                   <span
                     className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition ${
@@ -437,7 +441,7 @@ export function AccountMenuModal({
               >
                 <span className="flex items-center gap-2.5">
                   <ExternalLink className="h-4 w-4 text-sky-300" />
-                  公開プロフィールを開く
+                  {t("account.openPublicProfile")}
                 </span>
                 <span className="max-w-[110px] truncate text-[11px] text-white/45">
                   /u/{profile.username}
@@ -453,8 +457,13 @@ export function AccountMenuModal({
                 className="flex w-full items-center gap-2.5 rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
               >
                 <Share2 className="h-4 w-4 text-rose-300" />
-                シェアスタジオを開く
+                {t("account.openShareStudio")}
               </button>
+            </div>
+
+            {/* Language Switcher */}
+            <div className="mt-4 rounded-2xl bg-white/[0.04] p-3">
+              <LanguageSwitcher variant="grid" />
             </div>
 
             {/* Destructive / Auth Section */}
@@ -465,7 +474,7 @@ export function AccountMenuModal({
                   onClick={onClose}
                   className="liquid-cta flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-white"
                 >
-                  クラウドにログイン
+                  {t("nav.cloudLogin")}
                 </Link>
               ) : (
                 <button
@@ -474,7 +483,7 @@ export function AccountMenuModal({
                   className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-500/12 px-4 py-2.5 text-xs font-semibold text-rose-300 ring-1 ring-rose-400/20 transition hover:bg-rose-500/22 hover:text-rose-200 cursor-pointer"
                 >
                   <LogOut className="h-3.5 w-3.5" />
-                  ログアウト
+                  {t("account.signOut")}
                 </button>
               )}
             </div>
@@ -486,13 +495,13 @@ export function AccountMenuModal({
           <form onSubmit={handleSaveProfile} className="space-y-3.5">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-white/75">
-                ニックネーム
+                {t("account.nicknameLabel")}
               </label>
               <input
                 type="text"
                 value={editDisplayName}
                 onChange={(e) => setEditDisplayName(e.target.value)}
-                placeholder="例: ハル"
+                placeholder={t("account.nicknamePlaceholder")}
                 maxLength={32}
                 className="w-full rounded-2xl border border-white/15 bg-white/[0.05] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
               />
@@ -500,7 +509,7 @@ export function AccountMenuModal({
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-white/75">
-                ハンドル（@ID）
+                {t("account.handleLabel")}
               </label>
               <div className="relative">
                 <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
@@ -508,7 +517,7 @@ export function AccountMenuModal({
                   type="text"
                   value={editUsername}
                   onChange={(e) => setEditUsername(e.target.value)}
-                  placeholder="例: music_lover"
+                  placeholder={t("account.handlePlaceholder")}
                   minLength={2}
                   maxLength={24}
                   required
@@ -516,7 +525,7 @@ export function AccountMenuModal({
                 />
               </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-white/45">
-                半角英数字・`_`・`-`（2〜24文字）。フレンド検索や公開URL（`/u/ハンドル`）に使われます。
+                {t("account.handleHelp")}
               </p>
             </div>
 
@@ -542,7 +551,7 @@ export function AccountMenuModal({
               ) : (
                 <Check className="h-3.5 w-3.5" />
               )}
-              変更を保存
+              {t("account.saveChanges")}
             </button>
           </form>
         )}
@@ -551,12 +560,12 @@ export function AccountMenuModal({
         {view === "link" && (
           <form onSubmit={handleLinkEmail} className="space-y-3.5">
             <p className="rounded-2xl bg-white/[0.05] p-3 text-xs leading-relaxed text-white/70">
-              メールアドレスとパスワードを設定すると、今の曲データやフレンドをそのまま残して別端末からもログインできるようになります。
+              {t("account.linkIntro")}
             </p>
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-white/75">
-                メールアドレス
+                {t("auth.emailLabel")}
               </label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
@@ -564,7 +573,7 @@ export function AccountMenuModal({
                   type="email"
                   value={linkEmail}
                   onChange={(e) => setLinkEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  placeholder={t("auth.emailPlaceholder")}
                   required
                   className="w-full rounded-2xl border border-white/15 bg-white/[0.05] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
                 />
@@ -573,7 +582,7 @@ export function AccountMenuModal({
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-white/75">
-                パスワード（6文字以上）
+                {t("account.passwordMinLabel")}
               </label>
               <div className="relative">
                 <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
@@ -581,7 +590,7 @@ export function AccountMenuModal({
                   type="password"
                   value={linkPassword}
                   onChange={(e) => setLinkPassword(e.target.value)}
-                  placeholder="6文字以上"
+                  placeholder={t("auth.passwordPlaceholder")}
                   minLength={6}
                   required
                   className="w-full rounded-2xl border border-white/15 bg-white/[0.05] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
@@ -611,7 +620,7 @@ export function AccountMenuModal({
               ) : (
                 <Link2 className="h-3.5 w-3.5" />
               )}
-              このメールアドレスで連携する
+              {t("account.linkSubmit")}
             </button>
           </form>
         )}
@@ -624,15 +633,15 @@ export function AccountMenuModal({
                 {isAnonymous && (
                   <ShieldAlert className="h-4 w-4 shrink-0 text-amber-300" />
                 )}
-                ログアウトしますか？
+                {t("account.signoutConfirmTitle")}
               </p>
               {isAnonymous ? (
                 <p className="mt-1.5 text-xs leading-relaxed text-amber-200/85">
-                  まだメールアドレス連携をしていないため、ログアウトするとこのゲストアカウント（記録した曲・フレンド）には戻れなくなります。
+                  {t("account.signoutGuestWarning")}
                 </p>
               ) : (
                 <p className="mt-1.5 text-xs leading-relaxed text-white/65">
-                  記録した曲データはクラウドに保存されているため、同じアカウントで再ログインすればいつでも復元できます。
+                  {t("account.signoutCloudNote")}
                 </p>
               )}
             </div>
@@ -645,7 +654,7 @@ export function AccountMenuModal({
                 className="liquid-cta flex w-full items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold text-white transition active:scale-95 disabled:opacity-50 cursor-pointer"
               >
                 <Link2 className="h-3.5 w-3.5" />
-                先にメールアドレスで連携する
+                {t("account.linkFirstButton")}
               </button>
             )}
 
@@ -656,7 +665,7 @@ export function AccountMenuModal({
                 onClick={() => setView("menu")}
                 className="liquid-pill rounded-full py-2.5 text-xs font-semibold text-white/90 transition active:scale-95 disabled:opacity-50 cursor-pointer"
               >
-                キャンセル
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
@@ -667,12 +676,12 @@ export function AccountMenuModal({
                 {isSigningOut ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    処理中...
+                    {t("common.processing")}
                   </>
                 ) : (
                   <>
                     <LogOut className="h-3.5 w-3.5" />
-                    ログアウトする
+                    {t("account.signoutButton")}
                   </>
                 )}
               </button>

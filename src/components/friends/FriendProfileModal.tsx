@@ -14,6 +14,8 @@ import {
   UserMinus,
   X,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { getItunesCountryForLocale } from "@/lib/i18n/config";
 import type { FavoriteSong, Profile, SongLog } from "@/types/song";
 import type { FriendSongLog, FriendTasteMatch } from "@/types/friends";
 import { ProfileAvatar } from "@/components/songs/AccountMenuModal";
@@ -38,13 +40,6 @@ interface FriendProfileModalProps {
   }) => void;
   onOpenRecommend: (friendId: string) => void;
   onRemoveFriend: (friendshipId: string, name: string) => void;
-}
-
-function getAffinityLabel(score: number): string {
-  if (score >= 75) return "趣味がぴったり！";
-  if (score >= 45) return "気が合うテイスト";
-  if (score > 0) return "新しい発見がありそう";
-  return "これから相性がわかります";
 }
 
 function favoriteToPlayableSong(
@@ -85,7 +80,15 @@ export function FriendProfileModal({
   onOpenRecommend,
   onRemoveFriend,
 }: FriendProfileModalProps) {
+  const { locale, t } = useI18n();
   const [confirmingRemove, setConfirmingRemove] = useState(false);
+
+  const affinityLabel = (s: number): string => {
+    if (s >= 75) return t("friends.compatGreat");
+    if (s >= 45) return t("friends.compatGood");
+    if (s > 0) return t("friends.compatFresh");
+    return t("friends.compatUnknown");
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -123,9 +126,10 @@ export function FriendProfileModal({
           : featuredSong.title
       )
     : "";
+  const appleMusicCountry = getItunesCountryForLocale(locale).toLowerCase();
   const appleMusicUrl = featuredSong
     ? featuredSong.external_url ||
-      `https://music.apple.com/jp/search?term=${queryTerm}`
+      `https://music.apple.com/${appleMusicCountry}/search?term=${queryTerm}`
     : "";
   const youtubeUrl = featuredSong
     ? `https://www.youtube.com/results?search_query=${queryTerm}`
@@ -160,7 +164,7 @@ export function FriendProfileModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="閉じる"
+            aria-label={t("common.close")}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/80 transition hover:bg-white/20 cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -174,7 +178,7 @@ export function FriendProfileModal({
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-200">
                 <HeartHandshake className="h-4 w-4" />
-                あなたとの相性
+                {t("friends.compatLabel")}
               </span>
               <span className="text-base font-extrabold text-white tabular-nums">
                 {score > 0 ? `${score}%` : "—"}
@@ -189,7 +193,7 @@ export function FriendProfileModal({
             </div>
 
             <p className="mt-2 text-[11px] text-white/65">
-              {getAffinityLabel(score)}
+              {affinityLabel(score)}
             </p>
 
             {(sharedArtists.length > 0 ||
@@ -228,7 +232,9 @@ export function FriendProfileModal({
           <section className="rounded-2xl bg-white/[0.07] p-3.5 ring-1 ring-white/10">
             <div className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-white/80">
               <Sparkles className="h-3.5 w-3.5 text-rose-300" />
-              {isFeaturedCustom ? "お気に入りの曲" : "最近聴いた曲"}
+              {isFeaturedCustom
+                ? t("friends.featuredFavorite")
+                : t("friends.featuredRecent")}
             </div>
 
             {featuredSong ? (
@@ -237,7 +243,9 @@ export function FriendProfileModal({
                   <button
                     type="button"
                     onClick={() => onPlaySong(featuredSong)}
-                    aria-label={isPlayingFeatured ? "一時停止" : "試聴"}
+                    aria-label={
+                      isPlayingFeatured ? t("common.pause") : t("common.preview")
+                    }
                     className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/15 cursor-pointer"
                   >
                     {featuredSong.artwork_url ? (
@@ -281,7 +289,7 @@ export function FriendProfileModal({
                     className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/12 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-white/22 cursor-pointer"
                   >
                     <Plus className="h-3 w-3" />
-                    記録
+                    {t("friends.logButton")}
                   </button>
                 </div>
 
@@ -317,7 +325,7 @@ export function FriendProfileModal({
               </>
             ) : (
               <p className="py-3 text-center text-xs text-white/50">
-                まだ曲の記録がありません
+                {t("friends.noSongsYet")}
               </p>
             )}
           </section>
@@ -330,7 +338,7 @@ export function FriendProfileModal({
               className="liquid-pill flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-bold text-white transition hover:bg-white/20"
             >
               <ExternalLink className="h-3.5 w-3.5" />
-              記録を見る
+              {t("friends.viewLogsButton")}
             </Link>
             <button
               type="button"
@@ -345,7 +353,9 @@ export function FriendProfileModal({
               }`}
             >
               <Send className="h-3.5 w-3.5" />
-              {hasSentRecommendationToday ? "本日送信済み" : "曲を贈る"}
+              {hasSentRecommendationToday
+                ? t("friends.sentTodayShort")
+                : t("friends.giftSongButton")}
             </button>
           </div>
         </div>
@@ -355,7 +365,7 @@ export function FriendProfileModal({
           {confirmingRemove ? (
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-rose-200">
-                {name}さんを解除しますか？
+                {t("friends.unfriendConfirm", { name })}
               </span>
               <div className="flex items-center gap-1.5">
                 <button
@@ -366,14 +376,14 @@ export function FriendProfileModal({
                   }}
                   className="rounded-full bg-rose-500 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-400 cursor-pointer"
                 >
-                  解除する
+                  {t("friends.unfriendConfirmYes")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmingRemove(false)}
                   className="rounded-full bg-white/12 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/20 cursor-pointer"
                 >
-                  やめる
+                  {t("friends.unfriendConfirmNo")}
                 </button>
               </div>
             </div>
@@ -384,7 +394,7 @@ export function FriendProfileModal({
               className="flex w-full items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-semibold text-white/45 transition hover:bg-white/[0.06] hover:text-rose-200 cursor-pointer"
             >
               <UserMinus className="h-3.5 w-3.5" />
-              ふれんず解除
+              {t("friends.unfriendButton")}
             </button>
           )}
         </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface AudioPreviewPlayerProps {
   previewUrl: string;
@@ -21,6 +22,7 @@ export function AudioPreviewPlayer({
   title,
   compact = false,
 }: AudioPreviewPlayerProps) {
+  const { t } = useI18n();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -47,7 +49,7 @@ export function AudioPreviewPlayer({
     };
     const handleError = () => {
       setIsPlaying(false);
-      setError("試聴音源の読み込みに失敗しました");
+      setError(t("player.loadError"));
     };
 
     audio.addEventListener("timeupdate", handleTimeUpdate);
@@ -62,7 +64,7 @@ export function AudioPreviewPlayer({
       audio.removeEventListener("ended", handleEnded);
       audio.removeEventListener("error", handleError);
     };
-  }, [previewUrl]);
+  }, [previewUrl, t]);
 
   const togglePlay = async () => {
     const audio = audioRef.current;
@@ -77,7 +79,7 @@ export function AudioPreviewPlayer({
         await audio.play();
         setIsPlaying(true);
       } catch {
-        setError("再生を開始できませんでした");
+        setError(t("player.playError"));
         setIsPlaying(false);
       }
     }
@@ -112,7 +114,13 @@ export function AudioPreviewPlayer({
         <button
           type="button"
           onClick={togglePlay}
-          aria-label={isPlaying ? "一時停止" : `${title ?? "曲"}を30秒試聴`}
+          aria-label={
+            isPlaying
+              ? t("common.pause")
+              : t("player.previewSongAria", {
+                  title: title ?? t("player.songFallback"),
+                })
+          }
           className="liquid-cta flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white cursor-pointer sm:h-11 sm:w-11"
         >
           {isPlaying ? (
@@ -125,7 +133,7 @@ export function AudioPreviewPlayer({
         <div className="min-w-0 flex-1">
           <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] text-zinc-400 sm:text-xs">
             <span className="truncate whitespace-nowrap font-medium text-zinc-200">
-              {isPlaying ? "30秒プレビュー再生中" : "30秒プレビュー"}
+              {isPlaying ? t("player.playing30s") : t("player.preview30sLabel")}
             </span>
             <span className="shrink-0 whitespace-nowrap tabular-nums">
               {formatSeconds(currentTime)} / {formatSeconds(duration)}
@@ -146,7 +154,7 @@ export function AudioPreviewPlayer({
               step={0.1}
               value={currentTime}
               onChange={handleSeek}
-              aria-label="再生位置"
+              aria-label={t("player.seekAria")}
               className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             />
           </div>
@@ -155,7 +163,7 @@ export function AudioPreviewPlayer({
         <button
           type="button"
           onClick={toggleMute}
-          aria-label={isMuted ? "ミュート解除" : "ミュート"}
+          aria-label={isMuted ? t("player.unmuteAria") : t("player.muteAria")}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white cursor-pointer"
         >
           {isMuted ? (

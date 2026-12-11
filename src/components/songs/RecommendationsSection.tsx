@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Sparkles,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import type { SongLog, SongLogInput } from "@/types/song";
 import type { RecommendedTrack } from "@/app/api/recommendations/route";
 
@@ -27,6 +28,7 @@ export function RecommendationsSection({
   readOnly,
   onAddSong,
 }: RecommendationsSectionProps) {
+  const { locale, t } = useI18n();
   const [seed, setSeed] = useState(0);
   const [tracks, setTracks] = useState<RecommendedTrack[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -80,6 +82,7 @@ export function RecommendationsSection({
             genres: profileSignals.genres,
             excludeTitles: profileSignals.excludeTitles,
             seed: nextSeed,
+            locale,
           }),
         });
         if (!res.ok) return;
@@ -93,7 +96,7 @@ export function RecommendationsSection({
         setIsLoading(false);
       }
     },
-    [profileSignals]
+    [profileSignals, locale]
   );
 
   useEffect(() => {
@@ -163,7 +166,7 @@ export function RecommendationsSection({
             Discover
           </div>
           <p className="mt-0.5 text-xs text-white/55">
-            これまでの記録傾向から、まだ聴いていない曲をサジェストします
+            {t("recommendations.subtitle")}
           </p>
         </div>
 
@@ -180,7 +183,7 @@ export function RecommendationsSection({
           <RefreshCw
             className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
           />
-          入れ替え
+          {t("recommendations.refresh")}
         </button>
       </div>
 
@@ -195,7 +198,7 @@ export function RecommendationsSection({
         </div>
       ) : tracks.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/15 bg-black/15 py-8 text-center text-xs text-white/60">
-          おすすめ候補が見つかりませんでした。「入れ替え」を押してみてください。
+          {t("recommendations.empty")}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -217,7 +220,11 @@ export function RecommendationsSection({
                   onClick={() => handleTogglePreview(track)}
                   disabled={!track.previewUrl}
                   aria-label={
-                    isPlaying ? "試聴を停止" : `${track.title}を30秒試聴`
+                    isPlaying
+                      ? t("recommendations.stopPreviewAria")
+                      : t("recommendations.previewTrackAria", {
+                          title: track.title,
+                        })
                   }
                   className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-[14px] bg-black/40 shadow-md ring-1 ring-white/20 cursor-pointer disabled:cursor-default"
                 >
@@ -279,7 +286,11 @@ export function RecommendationsSection({
                     type="button"
                     onClick={() => handleQuickAdd(track)}
                     disabled={isAdded || isSaving}
-                    title={isAdded ? "今日に追加済み" : "今日の記録に追加"}
+                    title={
+                      isAdded
+                        ? t("recommendations.addedTodayTitle")
+                        : t("recommendations.addToTodayTitle")
+                    }
                     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition active:scale-90 cursor-pointer ${
                       isAdded
                         ? "bg-emerald-500/25 text-emerald-300 ring-1 ring-emerald-400/40"

@@ -11,6 +11,9 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { getItunesCountryForLocale } from "@/lib/i18n/config";
+import { formatRelativeTime as formatLocalizedRelativeTime } from "@/lib/i18n/format";
 import type { SongLog } from "@/types/song";
 import type { FriendRecommendation } from "@/types/friends";
 import { ProfileAvatar } from "@/components/songs/AccountMenuModal";
@@ -26,16 +29,6 @@ interface ReceivedRecommendationsModalProps {
   onAddToLog: (rec: FriendRecommendation) => void;
   onMarkRead: (recId: string) => void;
   onDelete: (recId: string) => void;
-}
-
-function formatRelativeTime(isoTimestamp: string): string {
-  const diffMs = Date.now() - new Date(isoTimestamp).getTime();
-  const mins = Math.max(1, Math.floor(diffMs / 60000));
-  if (mins < 60) return `${mins}分前`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}時間前`;
-  const days = Math.floor(hours / 24);
-  return `${days}日前`;
 }
 
 export function recToPlayableSong(rec: FriendRecommendation): SongLog {
@@ -70,6 +63,9 @@ export function ReceivedRecommendationsModal({
   onMarkRead,
   onDelete,
 }: ReceivedRecommendationsModalProps) {
+  const { locale, t } = useI18n();
+  const appleMusicCountry = getItunesCountryForLocale(locale).toLowerCase();
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -97,13 +93,14 @@ export function ReceivedRecommendationsModal({
               <Gift className="h-4 w-4" />
             </span>
             <h2 className="text-sm font-bold text-white">
-              {titleLabel || "送られた曲"} ({recommendations.length})
+              {titleLabel || t("friends.receivedDefaultTitle")} (
+              {recommendations.length})
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="閉じる"
+            aria-label={t("common.close")}
             className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/80 transition hover:bg-white/20 cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -116,7 +113,7 @@ export function ReceivedRecommendationsModal({
             <div className="flex flex-col items-center justify-center py-10 text-center">
               <Gift className="h-9 w-9 text-white/30" />
               <p className="mt-2.5 text-xs font-semibold text-white/65">
-                送られた曲はありません
+                {t("friends.receivedEmpty")}
               </p>
             </div>
           ) : (
@@ -130,7 +127,7 @@ export function ReceivedRecommendationsModal({
               );
               const appleMusicUrl =
                 rec.external_url ||
-                `https://music.apple.com/jp/search?term=${queryTerm}`;
+                `https://music.apple.com/${appleMusicCountry}/search?term=${queryTerm}`;
               const youtubeUrl = `https://www.youtube.com/results?search_query=${queryTerm}`;
               const spotifyUrl = `https://open.spotify.com/search/${queryTerm}`;
 
@@ -154,7 +151,7 @@ export function ReceivedRecommendationsModal({
                       />
                       <span className="font-bold text-white">{senderName}</span>
                       <span className="text-[11px] text-white/45">
-                        {formatRelativeTime(rec.created_at)}
+                        {formatLocalizedRelativeTime(rec.created_at, locale)}
                       </span>
                       {!rec.is_read && (
                         <span className="h-2 w-2 rounded-full bg-rose-400" />
@@ -167,7 +164,7 @@ export function ReceivedRecommendationsModal({
                         e.stopPropagation();
                         onDelete(rec.id);
                       }}
-                      aria-label="削除"
+                      aria-label={t("common.delete")}
                       className="rounded-full p-1 text-white/40 hover:bg-white/10 hover:text-white cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -182,7 +179,9 @@ export function ReceivedRecommendationsModal({
                         if (!rec.is_read) onMarkRead(rec.id);
                         onPlay(rec);
                       }}
-                      aria-label={isPlaying ? "一時停止" : "試聴"}
+                      aria-label={
+                        isPlaying ? t("common.pause") : t("common.preview")
+                      }
                       className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-white/10 ring-1 ring-white/15 cursor-pointer"
                     >
                       {rec.artwork_url ? (
@@ -197,6 +196,7 @@ export function ReceivedRecommendationsModal({
                         </div>
                       )}
                       <span
+                        data-keep-light-text
                         className={`absolute inset-0 flex items-center justify-center bg-black/40 transition ${
                           isPlaying
                             ? "opacity-100"
@@ -230,7 +230,7 @@ export function ReceivedRecommendationsModal({
                       className="liquid-cta inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer"
                     >
                       <Plus className="h-3 w-3" />
-                      記録
+                      {t("friends.logButton")}
                     </button>
                   </div>
 

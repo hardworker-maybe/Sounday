@@ -66,6 +66,9 @@ import { ShareCardModal } from "@/components/share/ShareCardModal";
 import { ShareHubModal } from "@/components/share/ShareHubModal";
 import { ThemeStudioModal } from "@/components/theme/ThemeStudioModal";
 import { useTheme } from "@/components/theme/ThemeProvider";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { formatDateWithWeekday, formatShortMonthDay } from "@/lib/i18n/format";
+import { getLocalizedThemeMeta } from "@/lib/i18n/themeLabels";
 import type { ShareCardPayload } from "@/lib/shareCardCanvas";
 
 const LOCAL_STORAGE_KEY = "music-log-app:songs:v1";
@@ -90,26 +93,12 @@ function getTodayIso(): string {
   return `${yyyy}-${mm}-${dd}`;
 }
 
-function formatJapaneseDate(isoDate: string): string {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  if (!y || !m || !d) return isoDate;
-  const date = new Date(y, m - 1, d);
-  const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
-  return `${m}月${d}日 (${weekdays[date.getDay()]})`;
-}
-
 function formatSlashDate(isoDate: string): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   if (!y || !m || !d) return isoDate;
   const date = new Date(y, m - 1, d);
   const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
   return `${m}/${d}(${weekdays[date.getDay()]})`;
-}
-
-function formatMonthLabel(monthKey: string): string {
-  if (monthKey === "all") return "全期間";
-  const [y, m] = monthKey.split("-");
-  return `${y}年${Number(m)}月`;
 }
 
 export function SongList({
@@ -121,7 +110,20 @@ export function SongList({
   isAnonymous = false,
 }: SongListProps) {
   const router = useRouter();
+  const { locale, t } = useI18n();
   const { theme } = useTheme();
+  const themeMeta = getLocalizedThemeMeta(theme.id, t);
+  const formatDayHeading = useCallback(
+    (isoDate: string) => formatDateWithWeekday(isoDate, locale),
+    [locale]
+  );
+  const formatCompactDate = useCallback(
+    (isoDate: string) =>
+      locale === "ja"
+        ? formatSlashDate(isoDate)
+        : formatShortMonthDay(isoDate, locale),
+    [locale]
+  );
   const [songs, setSongs] = useState<SongLog[]>(initialSongs ?? []);
   const [currentProfile, setCurrentProfile] = useState<Profile>(
     profile ?? DEMO_PROFILE
@@ -324,14 +326,18 @@ export function SongList({
   );
 
   const periodLabel = useMemo(
-    () => formatPeriodLabel(periodFilter, currentMonth),
-    [periodFilter, currentMonth]
+    () => formatPeriodLabel(periodFilter, currentMonth, { locale, t }),
+    [periodFilter, currentMonth, locale, t]
   );
 
   const periodExplicitLabel = useMemo(
     () =>
-      formatPeriodLabel(periodFilter, currentMonth, { explicitMonth: true }),
-    [periodFilter, currentMonth]
+      formatPeriodLabel(periodFilter, currentMonth, {
+        explicitMonth: true,
+        locale,
+        t,
+      }),
+    [periodFilter, currentMonth, locale, t]
   );
 
   const periodDateStamp = useMemo(
@@ -486,7 +492,7 @@ export function SongList({
           setSongs((prev) =>
             prev.map((s) => (s.id === editingId ? res.data! : s))
           );
-          showToast("曲の記録を更新しました");
+          showToast(t("songs.toastUpdated"));
         }
       } else {
         const res = await createSongAction(input);
@@ -495,7 +501,7 @@ export function SongList({
           setSongs((prev) => [res.data!, ...prev]);
           setSpotlightDate(res.data.listened_date);
           setActiveSection("day");
-          showToast(`「${res.data.title}」を記録しました!`);
+          showToast(t("songs.toastRecorded", { title: res.data.title }));
         }
       }
       return;
@@ -505,7 +511,7 @@ export function SongList({
       setSongs((prev) =>
         prev.map((s) => (s.id === editingId ? { ...s, ...input } : s))
       );
-      showToast("曲の記録を更新しました");
+      showToast(t("songs.toastUpdated"));
     } else {
       const created: SongLog = {
         ...input,
@@ -519,7 +525,7 @@ export function SongList({
       setSongs((prev) => [created, ...prev]);
       setSpotlightDate(created.listened_date);
       setActiveSection("day");
-      showToast(`「${created.title}」を記録しました!`);
+      showToast(t("songs.toastRecorded", { title: created.title }));
     }
   };
 
@@ -527,12 +533,12 @@ export function SongList({
     if (mode === "supabase") {
       const res = await createSongAction(input);
       if (res.error) {
-        showToast(`追加エラー: ${res.error}`);
+        showToast(t("songs.toastAddError", { error: res.error }));
         return;
       }
       if (res.data) {
         setSongs((prev) => [res.data!, ...prev]);
-        showToast(`「${res.data.title}」を今日の記録に追加しました!`);
+        showToast(t("songs.toastAddedToday", { title: res.data.title }));
       }
       return;
     }
@@ -547,14 +553,14 @@ export function SongList({
       created_at: new Date().toISOString(),
     };
     setSongs((prev) => [created, ...prev]);
-    showToast(`「${created.title}」を今日の記録に追加しました!`);
+    showToast(t("songs.toastAddedToday", { title: created.title }));
   };
 
   const handleDeleteSong = async (id: string) => {
     if (mode === "supabase") {
       const res = await deleteSongAction(id);
       if (res.error) {
-        showToast(`削除エラー: ${res.error}`);
+        showToast(t("songs.toastDeleteError", { error: res.error }));
         return;
       }
     }
@@ -563,7 +569,7 @@ export function SongList({
       setIsAudioPlaying(false);
     }
     setSongs((prev) => prev.filter((s) => s.id !== id));
-    showToast("曲の記録を削除しました");
+    showToast(t("songs.toastDeleted"));
   };
 
   const handleQuickEnrich = async (
@@ -624,7 +630,7 @@ export function SongList({
     }
 
     setIsEnrichingAll(false);
-    showToast(`${updatedCount}曲のジャケット・試聴情報を取得しました!`);
+    showToast(t("songs.toastEnriched", { count: updatedCount }));
   };
 
   const handleExcelImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -633,7 +639,7 @@ export function SongList({
     try {
       const imported = await parseExcelSongs(file);
       if (imported.length === 0) {
-        showToast("取り込める曲データが見つかりませんでした");
+        showToast(t("songs.toastExcelEmpty"));
         return;
       }
 
@@ -648,18 +654,18 @@ export function SongList({
       );
 
       if (fresh.length === 0) {
-        showToast("すべての曲はすでに登録済みです");
+        showToast(t("songs.toastAllAlreadyRegistered"));
         return;
       }
 
       if (mode === "supabase") {
         const res = await bulkCreateSongsAction(fresh);
         if (res.error) {
-          showToast(`取り込みに失敗しました: ${res.error}`);
+          showToast(t("songs.toastImportError", { error: res.error }));
         } else {
           const created = res.data ?? [];
           setSongs((prev) => [...created, ...prev]);
-          showToast(`Excelから${created.length}曲を取り込みました!`);
+          showToast(t("songs.toastExcelImported", { count: created.length }));
         }
       } else {
         const newLogs: SongLog[] = fresh.map((item, idx) => ({
@@ -669,10 +675,10 @@ export function SongList({
           created_at: new Date().toISOString(),
         }));
         setSongs((prev) => [...newLogs, ...prev]);
-        showToast(`Excelから${newLogs.length}曲を取り込みました!`);
+        showToast(t("songs.toastExcelImported", { count: newLogs.length }));
       }
     } catch {
-      showToast("Excelファイルの読み込みに失敗しました");
+      showToast(t("songs.toastExcelReadError"));
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
@@ -727,7 +733,7 @@ export function SongList({
       }));
 
     if (freshInputs.length === 0) {
-      showToast("すべての曲はすでにクラウドに登録済みです");
+      showToast(t("songs.toastAllInCloud"));
       setMigrationDismissed(true);
       return;
     }
@@ -736,14 +742,19 @@ export function SongList({
     try {
       const res = await bulkCreateSongsAction(freshInputs);
       if (res.error) {
-        showToast(`引き継ぎに失敗しました: ${res.error}`);
+        showToast(t("songs.toastMigrateError", { error: res.error }));
         return;
       }
       const created = res.data ?? [];
       setSongs((prev) => [...created, ...prev]);
       setLocalSavedSongs([]);
       setMigrationDismissed(true);
-      showToast(`${sourceLabel}から${created.length}曲をクラウドに引き継ぎました!`);
+      showToast(
+        t("songs.toastMigrated", {
+          source: sourceLabel,
+          count: created.length,
+        })
+      );
     } finally {
       setIsMigratingLocal(false);
     }
@@ -773,22 +784,22 @@ export function SongList({
       persistLocalProfile(updated);
       showToast(
         favorite
-          ? `お気に入りの曲を「${favorite.title}」に設定しました`
-          : "お気に入りの曲を未設定にしました"
+          ? t("songs.toastFavSet", { title: favorite.title })
+          : t("songs.toastFavCleared")
       );
       return;
     }
 
     const res = await updateFavoriteSongAction(favorite);
     if (res.error) {
-      showToast(`保存に失敗しました: ${res.error}`);
+      showToast(t("songs.toastSaveError", { error: res.error }));
       return;
     }
     setCurrentProfile(updated);
     showToast(
       favorite
-        ? `お気に入りの曲を「${favorite.title}」に設定しました`
-        : "お気に入りの曲を未設定にしました"
+        ? t("songs.toastFavSet", { title: favorite.title })
+        : t("songs.toastFavCleared")
     );
     router.refresh();
   };
@@ -808,14 +819,14 @@ export function SongList({
   }[] = [
     {
       id: "day",
-      label: "でいず",
-      mobileLabel: "でいず",
+      label: t("nav.day"),
+      mobileLabel: t("nav.day"),
       icon: CalendarDays,
     },
     {
       id: "library",
-      label: "あるばむ",
-      mobileLabel: "あるばむ",
+      label: t("nav.library"),
+      mobileLabel: t("nav.library"),
       icon: Library,
       badge: songs.length,
     },
@@ -823,8 +834,8 @@ export function SongList({
       ? [
           {
             id: "friends" as NavSection,
-            label: "ふれんず",
-            mobileLabel: "ふれんず",
+            label: t("nav.friends"),
+            mobileLabel: t("nav.friends"),
             icon: Users,
             badge: friendsBadgeCount > 0 ? friendsBadgeCount : undefined,
           },
@@ -832,15 +843,15 @@ export function SongList({
       : []),
     {
       id: "favorites",
-      label: "おしきょく",
-      mobileLabel: "おしきょく",
+      label: t("nav.favorites"),
+      mobileLabel: t("nav.favorites"),
       icon: Star,
       badge: favoritesCount > 0 ? favoritesCount : undefined,
     },
     {
       id: "insights",
-      label: "あしあと",
-      mobileLabel: "あしあと",
+      label: t("nav.insights"),
+      mobileLabel: t("nav.insights"),
       icon: BarChart3,
     },
   ];
@@ -879,15 +890,15 @@ export function SongList({
               <div className="text-[10px] font-medium text-white/50">
                 {mode === "supabase"
                   ? isAnonymous
-                    ? "Guest Account"
-                    : "Cloud Sync"
-                  : "Local Studio"}
+                    ? t("nav.guestAccount")
+                    : t("nav.cloudSync")
+                  : t("nav.localStudio")}
               </div>
             </div>
           </Link>
 
           {/* Primary Navigation */}
-          <nav aria-label="メインナビゲーション" className="space-y-1">
+          <nav aria-label={t("nav.mainAria")} className="space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeSection === item.id;
@@ -927,7 +938,7 @@ export function SongList({
             <div className="mt-6 min-h-0 flex-1 overflow-y-auto border-t border-white/10 pt-4">
               <div className="mb-2 flex items-center gap-1.5 px-2 text-[10px] font-bold tracking-wider text-white/45 uppercase">
                 <Hash className="h-3 w-3" />
-                タグから探す
+                {t("nav.browseTags")}
               </div>
               <div className="space-y-0.5">
                 {allTags.slice(0, 6).map((tag) => {
@@ -965,14 +976,14 @@ export function SongList({
           >
             <span className="flex items-center gap-2 min-w-0">
               <Palette className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-              <span className="truncate">テーマ・フォント</span>
+              <span className="truncate">{t("nav.themeAndFont")}</span>
             </span>
             <span className="flex shrink-0 items-center gap-1.5">
               <span
                 className="h-2.5 w-2.5 rounded-full ring-1 ring-white/30"
                 style={{ background: theme.previewAccent }}
               />
-              <span className="text-[10px] text-white/65">{theme.name}</span>
+              <span className="text-[10px] text-white/65">{themeMeta.name}</span>
             </span>
           </button>
 
@@ -982,7 +993,7 @@ export function SongList({
             className="liquid-pill flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-xs font-semibold text-white transition active:scale-95 cursor-pointer"
           >
             <Share2 className="h-3.5 w-3.5 text-rose-300" />
-            シェアスタジオ
+            {t("nav.shareStudio")}
           </button>
 
           {!readOnly && (
@@ -990,7 +1001,7 @@ export function SongList({
               type="button"
               onClick={() => setIsAccountMenuOpen(true)}
               className="flex w-full items-center gap-2.5 rounded-2xl px-2 py-2 text-left transition hover:bg-white/[0.08] cursor-pointer"
-              title="アカウントメニュー"
+              title={t("nav.accountMenu")}
             >
               <span className="relative inline-flex shrink-0">
                 <ProfileAvatar
@@ -1023,7 +1034,7 @@ export function SongList({
               className="flex w-full items-center justify-center gap-1.5 rounded-full py-2 text-xs font-medium text-white/60 transition hover:bg-white/[0.06] hover:text-white"
             >
               <LogIn className="h-3.5 w-3.5" />
-              クラウドにログイン
+              {t("nav.cloudLogin")}
             </Link>
           )}
         </div>
@@ -1049,8 +1060,8 @@ export function SongList({
             <button
               type="button"
               onClick={() => setIsThemeStudioOpen(true)}
-              aria-label="テーマ・フォントを変更"
-              title={`テーマ・フォント（現在：${theme.name}）`}
+              aria-label={t("nav.themeAndFontAria")}
+              title={t("nav.themeAndFontTitle", { theme: themeMeta.name })}
               className="liquid-pill relative inline-flex h-8 w-8 items-center justify-center rounded-full text-white transition active:scale-95 cursor-pointer"
             >
               <Palette className="h-3.5 w-3.5" />
@@ -1064,18 +1075,18 @@ export function SongList({
               type="button"
               onClick={() => setIsShareHubOpen(true)}
               className="liquid-pill inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-white transition active:scale-95 cursor-pointer"
-              title="その日の曲・まとめカード・公開URLを共有"
+              title={t("nav.shareTooltip")}
             >
               <Share2 className="h-3.5 w-3.5 text-rose-300" />
-              <span>共有</span>
+              <span>{t("nav.shareShort")}</span>
             </button>
 
             {!readOnly && (
               <button
                 type="button"
                 onClick={() => setIsAccountMenuOpen(true)}
-                aria-label="アカウントメニュー"
-                title="アカウント"
+                aria-label={t("nav.accountMenu")}
+                title={t("nav.account")}
                 className="relative inline-flex h-8 w-8 items-center justify-center rounded-full transition active:scale-95 cursor-pointer"
               >
                 <ProfileAvatar
@@ -1112,10 +1123,12 @@ export function SongList({
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-white">
-                      ローカル保存の記録（{localPendingSongs.length}曲）が見つかりました
+                      {t("songs.localPendingTitle", {
+                        count: localPendingSongs.length,
+                      })}
                     </p>
                     <p className="mt-0.5 text-xs text-white/65">
-                      ジャケット写真・感想・タグを含めてそのままアカウントに引き継げます。
+                      {t("songs.localPendingDesc")}
                     </p>
                   </div>
                 </div>
@@ -1125,7 +1138,10 @@ export function SongList({
                     type="button"
                     disabled={isMigratingLocal}
                     onClick={() =>
-                      handleMigrateToCloud(localPendingSongs, "ローカル保存")
+                      handleMigrateToCloud(
+                        localPendingSongs,
+                        t("songs.localSourceLabel")
+                      )
                     }
                     className="liquid-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition active:scale-95 disabled:opacity-60 cursor-pointer"
                   >
@@ -1134,13 +1150,15 @@ export function SongList({
                     ) : (
                       <CloudUpload className="h-3.5 w-3.5" />
                     )}
-                    {localPendingSongs.length}曲をクラウドに引き継ぐ
+                    {t("songs.localMigrateButton", {
+                      count: localPendingSongs.length,
+                    })}
                   </button>
                   <button
                     type="button"
                     onClick={() => setMigrationDismissed(true)}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/50 transition hover:bg-white/10 hover:text-white cursor-pointer"
-                    aria-label="閉じる"
+                    aria-label={t("common.close")}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1184,11 +1202,13 @@ export function SongList({
                         prevRecordedDate && setSpotlightDate(prevRecordedDate)
                       }
                       disabled={!prevRecordedDate}
-                      aria-label="前の記録日"
+                      aria-label={t("songs.prevRecordedDateAria")}
                       title={
                         prevRecordedDate
-                          ? `${formatJapaneseDate(prevRecordedDate)}へ`
-                          : "これより前の記録はありません"
+                          ? t("songs.prevRecordedDateTitle", {
+                              date: formatDayHeading(prevRecordedDate),
+                            })
+                          : t("songs.noEarlierRecords")
                       }
                       className="liquid-pill flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer sm:h-10 sm:w-10"
                     >
@@ -1198,7 +1218,7 @@ export function SongList({
                     <button
                       type="button"
                       onClick={() => setIsCalendarOpen(true)}
-                      aria-label="カレンダーから日付を選択"
+                      aria-label={t("songs.pickDateFromCalendarAria")}
                       className="liquid-pill group flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-white transition active:scale-[0.98] cursor-pointer sm:flex-none sm:gap-2 sm:px-5 sm:py-2"
                     >
                       <CalendarDays className="h-4 w-4 shrink-0 text-rose-300" />
@@ -1208,10 +1228,12 @@ export function SongList({
                         </span>
                       )}
                       <h2 className="whitespace-nowrap text-[clamp(13px,3.8vw,16px)] font-bold tracking-tight text-white tabular-nums sm:text-lg">
-                        {formatSlashDate(activeSpotlightDate)}
+                        {formatCompactDate(activeSpotlightDate)}
                       </h2>
                       <span className="shrink-0 whitespace-nowrap rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white/90 tabular-nums">
-                        {activeSpotlightSongs.length}曲
+                        {t("common.songsUnit", {
+                          count: activeSpotlightSongs.length,
+                        })}
                       </span>
                       <ChevronDown className="h-3.5 w-3.5 shrink-0 text-white/55 transition group-hover:translate-y-0.5 group-hover:text-white" />
                     </button>
@@ -1222,11 +1244,13 @@ export function SongList({
                         nextRecordedDate && setSpotlightDate(nextRecordedDate)
                       }
                       disabled={!nextRecordedDate}
-                      aria-label="次の記録日"
+                      aria-label={t("songs.nextRecordedDateAria")}
                       title={
                         nextRecordedDate
-                          ? `${formatJapaneseDate(nextRecordedDate)}へ`
-                          : "これより新しい記録はありません"
+                          ? t("songs.nextRecordedDateTitle", {
+                              date: formatDayHeading(nextRecordedDate),
+                            })
+                          : t("songs.noNewerRecords")
                       }
                       className="liquid-pill flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer sm:h-10 sm:w-10"
                     >
@@ -1249,7 +1273,9 @@ export function SongList({
                       ) : (
                         <>
                           <Sparkles className="h-3 w-3" />
-                          ジャケ一括取得 ({missingArtworkCount})
+                          {t("songs.enrichAllButton", {
+                            count: missingArtworkCount,
+                          })}
                         </>
                       )}
                     </button>
@@ -1262,11 +1288,13 @@ export function SongList({
                     <Disc3 className="h-11 w-11 text-white/40" />
                     <p className="mt-3 text-sm font-semibold text-white/90">
                       {activeSpotlightDate === todayIso
-                        ? "今日の曲はまだ記録されていません"
-                        : `${formatJapaneseDate(activeSpotlightDate)} の記録はありません`}
+                        ? t("songs.emptyTodayTitle")
+                        : t("songs.emptyDateTitle", {
+                            date: formatDayHeading(activeSpotlightDate),
+                          })}
                     </p>
                     <p className="mt-1 text-xs text-white/55">
-                      新しく出会った曲を1曲目から記録しましょう
+                      {t("songs.emptyDaySubtitle")}
                     </p>
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                       {!readOnly && (
@@ -1277,8 +1305,8 @@ export function SongList({
                         >
                           <Plus className="h-3.5 w-3.5" />
                           {activeSpotlightDate === todayIso
-                            ? "今日の1曲目を記録する"
-                            : "この日に曲を記録する"}
+                            ? t("songs.recordFirstToday")
+                            : t("songs.recordOnThisDay")}
                         </button>
                       )}
                       {prevRecordedDate && (
@@ -1288,7 +1316,9 @@ export function SongList({
                           className="liquid-pill inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-xs font-semibold text-white/85 transition active:scale-95 cursor-pointer"
                         >
                           <ChevronLeft className="h-3.5 w-3.5" />
-                          直前の記録（{formatJapaneseDate(prevRecordedDate)}）を見る
+                          {t("songs.viewPreviousRecord", {
+                            date: formatDayHeading(prevRecordedDate),
+                          })}
                         </button>
                       )}
                     </div>
@@ -1328,14 +1358,14 @@ export function SongList({
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="曲名・アーティスト・メモを検索..."
+                      placeholder={t("songs.searchPlaceholder")}
                       className="liquid-input w-full rounded-full py-2.5 pr-9 pl-10 text-sm text-white placeholder:text-white/45 focus:outline-none"
                     />
                     {searchQuery && (
                       <button
                         type="button"
                         onClick={() => setSearchQuery("")}
-                        aria-label="検索をクリア"
+                        aria-label={t("songs.clearSearchAria")}
                         className="absolute top-1/2 right-3.5 -translate-y-1/2 text-white/60 hover:text-white cursor-pointer"
                       >
                         <X className="h-4 w-4" />
@@ -1353,7 +1383,7 @@ export function SongList({
                     }`}
                   >
                     <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-                    <span>絞り込み</span>
+                    <span>{t("songs.filterButton")}</span>
                     {activeFilterCount > 0 && (
                       <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
                         {activeFilterCount}
@@ -1372,7 +1402,9 @@ export function SongList({
                       }`}
                     >
                       <List className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">日付別</span>
+                      <span className="hidden sm:inline">
+                        {t("songs.viewDateList")}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -1384,7 +1416,9 @@ export function SongList({
                       }`}
                     >
                       <LayoutGrid className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">ギャラリー</span>
+                      <span className="hidden sm:inline">
+                        {t("songs.viewGallery")}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -1417,10 +1451,10 @@ export function SongList({
                   <div className="liquid-glass space-y-3 rounded-[24px] p-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[11px] font-semibold text-white/65">
-                        評価:
+                        {t("songs.ratingFilterLabel")}
                       </span>
                       {[
-                        { label: "すべて", value: 0 },
+                        { label: t("common.all"), value: 0 },
                         { label: "★3+", value: 3 },
                         { label: "★4+", value: 4 },
                         { label: "★5", value: 5 },
@@ -1443,7 +1477,7 @@ export function SongList({
                     {allTags.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[11px] font-semibold text-white/65">
-                          タグ:
+                          {t("songs.tagFilterLabel")}
                         </span>
                         <button
                           type="button"
@@ -1454,7 +1488,7 @@ export function SongList({
                               : "bg-white/10 text-white/80 hover:bg-white/18"
                           }`}
                         >
-                          すべて
+                          {t("common.all")}
                         </button>
                         {allTags.map((tag) => (
                           <button
@@ -1485,7 +1519,7 @@ export function SongList({
                 <div className="liquid-glass flex flex-col items-center justify-center rounded-[28px] py-14 text-center">
                   <Disc3 className="h-11 w-11 text-white/40" />
                   <p className="mt-3 text-sm font-medium text-white/80">
-                    条件に一致する曲が見つかりませんでした
+                    {t("songs.noMatchingSongs")}
                   </p>
                   {(searchQuery || minRating > 0 || selectedTag) && (
                     <button
@@ -1497,7 +1531,7 @@ export function SongList({
                       }}
                       className="liquid-pill mt-3.5 rounded-full px-4 py-2 text-xs font-semibold text-white cursor-pointer"
                     >
-                      フィルタをリセット
+                      {t("songs.resetFilters")}
                     </button>
                   )}
                 </div>
@@ -1513,13 +1547,13 @@ export function SongList({
                             setActiveSection("day");
                           }}
                           className="group flex items-center gap-2 text-left cursor-pointer"
-                          title="この日を Today ビューで大きく表示"
+                          title={t("songs.openDaySpotlightTitle")}
                         >
                           <h3 className="text-sm font-bold text-white/95 transition group-hover:text-rose-200 sm:text-base">
-                            {formatJapaneseDate(date)}
+                            {formatDayHeading(date)}
                           </h3>
                           <span className="rounded-full bg-white/12 px-2 py-0.5 text-[11px] font-semibold text-white/75 ring-1 ring-white/15 tabular-nums">
-                            {daySongs.length}曲
+                            {t("common.songsUnit", { count: daySongs.length })}
                           </span>
                         </button>
                       </div>
@@ -1651,7 +1685,7 @@ export function SongList({
          ================================================================ */}
       <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 mx-auto max-w-md px-3 lg:hidden">
         <nav
-          aria-label="モバイルナビゲーション"
+          aria-label={t("nav.mobileAria")}
           className={`liquid-glass-strong grid rounded-full p-1 ${
             navItems.length === 5 ? "grid-cols-5" : "grid-cols-4"
           }`}
@@ -1691,8 +1725,8 @@ export function SongList({
         <button
           type="button"
           onClick={openRecordModal}
-          aria-label="曲を記録"
-          title="新しく聴いた曲を記録"
+          aria-label={t("nav.recordSong")}
+          title={t("nav.recordNewSong")}
           className={`liquid-cta fixed right-4 z-40 flex h-13 w-13 items-center justify-center rounded-full text-white shadow-[0_14px_34px_-6px_rgba(244,63,94,0.65)] transition-all duration-300 cursor-pointer lg:right-6 lg:w-auto lg:gap-2 lg:px-5 ${
             playingSong
               ? "bottom-[calc(env(safe-area-inset-bottom)+142px)] lg:bottom-22"
@@ -1700,7 +1734,9 @@ export function SongList({
           }`}
         >
           <Plus className="h-6 w-6 stroke-[2.5] lg:h-5 lg:w-5" />
-          <span className="hidden text-sm font-bold lg:inline">曲を記録</span>
+          <span className="hidden text-sm font-bold lg:inline">
+            {t("nav.recordSong")}
+          </span>
         </button>
       )}
 
@@ -1777,7 +1813,7 @@ export function SongList({
         onProfileUpdated={(updated) => {
           setCurrentProfile(updated);
           persistLocalProfile(updated);
-          showToast("プロフィールを更新しました");
+          showToast(t("songs.toastProfileUpdated"));
           if (mode === "supabase") {
             router.refresh();
           }

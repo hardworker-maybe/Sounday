@@ -16,6 +16,8 @@ import {
   X,
   Loader2,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { getItunesCountryForLocale } from "@/lib/i18n/config";
 import type { ITunesTrack, SongLog, SongLogInput } from "@/types/song";
 import { AudioPreviewPlayer } from "./AudioPreviewPlayer";
 import { ShareButton } from "@/components/share/ShareButton";
@@ -43,6 +45,7 @@ export function SongDetailModal({
   onQuickEnrich,
   onOpenShareCard,
 }: SongDetailModalProps) {
+  const { locale, t } = useI18n();
   const { theme } = useTheme();
   const [showDeepMemo, setShowDeepMemo] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -72,8 +75,10 @@ export function SongDetailModal({
   );
   const youtubeUrl = `https://www.youtube.com/results?search_query=${queryTerm}`;
   const spotifyUrl = `https://open.spotify.com/search/${queryTerm}`;
+  const appleMusicCountry = getItunesCountryForLocale(locale).toLowerCase();
   const appleMusicUrl =
-    song.external_url || `https://music.apple.com/jp/search?term=${queryTerm}`;
+    song.external_url ||
+    `https://music.apple.com/${appleMusicCountry}/search?term=${queryTerm}`;
 
   const handleDelete = async () => {
     if (!onDelete) return;
@@ -96,7 +101,7 @@ export function SongDetailModal({
       const data = (await res.json()) as { results?: ITunesTrack[] };
       const best = data.results?.[0];
       if (!best) {
-        setEnrichMessage("iTunesで一致する曲が見つかりませんでした");
+        setEnrichMessage(t("detail.enrichNotFound"));
         return;
       }
       await onQuickEnrich(song, {
@@ -105,9 +110,9 @@ export function SongDetailModal({
         preview_url: best.previewUrl || song.preview_url,
         external_url: best.externalUrl || song.external_url,
       });
-      setEnrichMessage("ジャケット・試聴情報を取得しました!");
+      setEnrichMessage(t("detail.enrichSuccess"));
     } catch {
-      setEnrichMessage("取得中にエラーが発生しました");
+      setEnrichMessage(t("detail.enrichError"));
     } finally {
       setIsEnriching(false);
     }
@@ -150,7 +155,7 @@ export function SongDetailModal({
         <button
           type="button"
           onClick={onClose}
-          aria-label="閉じる"
+          aria-label={t("common.close")}
           className="absolute top-4 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-zinc-300 backdrop-blur-md transition hover:bg-black/70 hover:text-white cursor-pointer"
         >
           <X className="h-5 w-5" />
@@ -184,12 +189,12 @@ export function SongDetailModal({
                   {song.is_public ? (
                     <>
                       <Globe className="h-3 w-3 text-emerald-400" />
-                      公開
+                      {t("detail.publicBadge")}
                     </>
                   ) : (
                     <>
                       <Lock className="h-3 w-3 text-zinc-400" />
-                      非公開
+                      {t("detail.privateBadge")}
                     </>
                   )}
                 </span>
@@ -202,7 +207,7 @@ export function SongDetailModal({
                 {song.title}
               </h2>
               <p className="mt-1 text-base text-zinc-300">
-                {song.artist || "アーティスト未設定"}
+                {song.artist || t("common.artistUnset")}
               </p>
 
               {/* Star rating */}
@@ -218,7 +223,7 @@ export function SongDetailModal({
                   />
                 ))}
                 <span className="ml-1.5 text-xs text-zinc-400">
-                  {song.rating ? `${song.rating}.0 / 5.0` : "未評価"}
+                  {song.rating ? `${song.rating}.0 / 5.0` : t("detail.unrated")}
                 </span>
               </div>
             </div>
@@ -234,7 +239,7 @@ export function SongDetailModal({
             ) : !readOnly && onQuickEnrich ? (
               <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-4 sm:flex-row">
                 <div className="text-xs text-zinc-400">
-                  ジャケット写真・30秒試聴URLが未設定です
+                  {t("detail.missingArtworkNotice")}
                 </div>
                 <button
                   type="button"
@@ -247,7 +252,7 @@ export function SongDetailModal({
                   ) : (
                     <Sparkles className="h-3.5 w-3.5" />
                   )}
-                  iTunesから自動取得
+                  {t("detail.fetchFromItunes")}
                 </button>
               </div>
             ) : null}
@@ -274,7 +279,7 @@ export function SongDetailModal({
           {/* Memo */}
           <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
             <h3 className="mb-1.5 text-xs font-semibold tracking-wider text-zinc-400 uppercase">
-              感想・刺さったポイント
+              {t("detail.memoHeading")}
             </h3>
             {song.memo ? (
               <p className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-200">
@@ -282,8 +287,8 @@ export function SongDetailModal({
               </p>
             ) : (
               <p className="text-sm text-zinc-500">
-                まだ感想メモはありません。
-                {!readOnly && "「編集」から追記できます。"}
+                {t("detail.noMemo")}
+                {!readOnly && ` ${t("detail.noMemoHint")}`}
               </p>
             )}
           </div>
@@ -297,7 +302,7 @@ export function SongDetailModal({
             >
               <span className="inline-flex items-center gap-1.5">
                 <Music2 className="h-3.5 w-3.5 text-fuchsia-400" />
-                深掘りメモ（BPM・キー等）
+                {t("detail.deepDiveHeading")}
               </span>
               {showDeepMemo ? (
                 <ChevronUp className="h-4 w-4 text-zinc-400" />
@@ -311,13 +316,15 @@ export function SongDetailModal({
                 <div className="rounded-xl bg-white/[0.03] p-3">
                   <div className="text-[11px] text-zinc-400">BPM</div>
                   <div className="mt-0.5 font-semibold text-zinc-100 tabular-nums">
-                    {song.bpm ? `${song.bpm} BPM` : "未設定"}
+                    {song.bpm ? `${song.bpm} BPM` : t("common.unset")}
                   </div>
                 </div>
                 <div className="rounded-xl bg-white/[0.03] p-3">
-                  <div className="text-[11px] text-zinc-400">キー (Key)</div>
+                  <div className="text-[11px] text-zinc-400">
+                    {t("detail.keyLabel")}
+                  </div>
                   <div className="mt-0.5 font-semibold text-zinc-100">
-                    {song.musical_key || "未設定"}
+                    {song.musical_key || t("common.unset")}
                   </div>
                 </div>
               </div>
@@ -327,7 +334,7 @@ export function SongDetailModal({
           {/* External Links */}
           <div className="mt-5">
             <h3 className="mb-2 text-xs font-semibold tracking-wider text-zinc-400 uppercase">
-              外部サービスで聴く
+              {t("detail.openExternal")}
             </h3>
             <div className="grid grid-cols-3 gap-2">
               <a
@@ -388,13 +395,13 @@ export function SongDetailModal({
                   className="liquid-cta inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer sm:w-auto"
                 >
                   <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                  共有カード生成
+                  {t("detail.generateShareCard")}
                 </button>
               )}
               <ShareButton
                 path={`/share/${song.id}`}
-                label="URLコピー"
-                shareText={`Sounday 「${song.title}」${
+                label={t("detail.copyUrl")}
+                shareText={`Sounday "${song.title}"${
                   song.artist ? ` - ${song.artist}` : ""
                 }`}
                 className="w-full sm:w-auto"
@@ -410,7 +417,7 @@ export function SongDetailModal({
                     className="liquid-pill inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer sm:w-auto"
                   >
                     <Pencil className="h-3.5 w-3.5 shrink-0" />
-                    編集
+                    {t("common.edit")}
                   </button>
                 )}
 
@@ -427,7 +434,7 @@ export function SongDetailModal({
                       ) : (
                         <Trash2 className="h-3.5 w-3.5 shrink-0" />
                       )}
-                      本当に削除する
+                      {t("detail.confirmDelete")}
                     </button>
                   ) : (
                     <button
@@ -436,7 +443,7 @@ export function SongDetailModal({
                       className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-300 transition hover:bg-red-500/20 cursor-pointer sm:w-auto"
                     >
                       <Trash2 className="h-3.5 w-3.5 shrink-0" />
-                      削除
+                      {t("common.delete")}
                     </button>
                   ))}
               </div>

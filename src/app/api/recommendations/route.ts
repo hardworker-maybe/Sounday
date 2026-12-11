@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getItunesCountryForLocale, type Locale } from "@/lib/i18n/config";
+import { getServerI18n } from "@/lib/i18n/server";
 
 export interface RecommendedTrack {
   trackId: number;
@@ -16,6 +18,7 @@ interface RecommendationRequestBody {
   genres?: string[];
   excludeTitles?: string[];
   seed?: number;
+  locale?: string;
 }
 
 interface ITunesRawResult {
@@ -35,14 +38,43 @@ function normalizeTitle(str: string): string {
     .trim();
 }
 
+function getFallbackGenres(locale: Locale): string[] {
+  switch (locale) {
+    case "en":
+      return ["Pop", "Indie"];
+    case "zh":
+      return ["华语流行", "摇滚"];
+    case "ko":
+      return ["K-Pop", "Indie"];
+    case "ja":
+    default:
+      return ["J-Pop", "ロック"];
+  }
+}
+
+function getGenreSearchSuffix(locale: Locale): string {
+  switch (locale) {
+    case "en":
+      return "hits";
+    case "zh":
+      return "热门";
+    case "ko":
+      return "인기";
+    case "ja":
+    default:
+      return "人気";
+  }
+}
+
 async function searchITunes(
   term: string,
+  country: string,
   limit = 10
 ): Promise<ITunesRawResult[]> {
   try {
     const url = `https://itunes.apple.com/search?term=${encodeURIComponent(
       term
-    )}&country=JP&media=music&entity=song&limit=${limit}`;
+    )}&country=${country}&media=music&entity=song&limit=${limit}`;
     const res = await fetch(url, {
       headers: { Accept: "application/json" },
       next: { revalidate: 1800 },
@@ -56,14 +88,19 @@ async function searchITunes(
 }
 
 export async function POST(request: NextRequest) {
+  let activeLocale: Locale = "ja";
   try {
     const body = (await request.json()) as RecommendationRequestBody;
+    const { locale, t } = await getServerI18n(body.locale);
+    activeLocale = locale;
+    const country = getItunesCountryForLocale(locale);
+
     const artists = (body.artists ?? []).filter(Boolean);
     const genres = (body.genres ?? []).filter(Boolean);
     const seed = Number.isFinite(body.seed) ? Number(body.seed) : 0;
 
     const excludeSet = new Set(
-      (body.excludeTitles ?? []).map((t) => normalizeTitle(t))
+      (body.excludeTitles ?? []).map((title) => normalizeTitle(title))
     );
 
     // Pick up to 3 artists and 1-2 genres rotated by seed
@@ -85,25 +122,33 @@ export async function POST(request: NextRequest) {
 
     // Fallback queries if the user hasn't enriched any artists/genres yet
     if (pickedArtists.length === 0 && pickedGenres.length === 0) {
-      pickedGenres.push("J-Pop", "ロック");
+      pickedGenres.push(...getFallbackGenres(locale));
     }
 
-    const tasks: Promise<{ items: ITunesRawResult[]; reason: string; maxPick: number }>[] = [
+    const genreSuffix = getGenreSearchSuffix(locale);
+
+    const tasks: Promise<{
+      items: ITunesRawResult[];
+      reason: string;
+      maxPick: number;
+    }>[] = [
       ...pickedArtists.map((artist) =>
-        searchITunes(artist, 12).then((items) => ({
+        searchITunes(artist, country, 12).then((items) => ({
           items: items.filter(
             (it) =>
               it.artistName &&
-              it.artistName.toLowerCase().includes(artist.toLowerCase().slice(0, 4))
+              it.artistName
+                .toLowerCase()
+                .includes(artist.toLowerCase().slice(0, 4))
           ),
-          reason: `${artist} の未聴曲`,
+          reason: t("recommendations.reasonArtist", { artist }),
           maxPick: 2,
         }))
       ),
       ...pickedGenres.map((genre) =>
-        searchITunes(`${genre} 人気`, 12).then((items) => ({
+        searchITunes(`${genre} ${genreSuffix}`, country, 12).then((items) => ({
           items,
-          reason: `よく聴く #${genre} から`,
+          reason: t("recommendations.reasonGenre", { genre }),
           maxPick: 2,
         }))
       ),
@@ -116,7 +161,7 @@ export async function POST(request: NextRequest) {
     const recommendations: RecommendedTrack[] = [];
 
     for (const batch of batches) {
-      // Rotate candidates by seed so clicking "入れ替え" yields fresh songs
+      // Rotate candidates by seed so refreshing yields fresh songs
       const valid = batch.items.filter((item) => {
         if (!item.trackId || !item.trackName || !item.artistName) return false;
         const norm = normalizeTitle(item.trackName);
@@ -158,8 +203,9 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("Recommendations error:", error);
+    const { t } = await getServerI18n(activeLocale);
     return NextResponse.json(
-      { error: "おすすめの取得に失敗しました", recommendations: [] },
+      { error: t("recommendations.fetchError"), recommendations: [] },
       { status: 500 }
     );
   }

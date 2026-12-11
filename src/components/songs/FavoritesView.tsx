@@ -10,6 +10,7 @@ import {
   Sparkles,
   Star,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import type { SongLog } from "@/types/song";
 
 interface FavoritesViewProps {
@@ -81,6 +82,7 @@ function ShelfRecordItem({
   onSelect,
   onQuickPlay,
 }: ShelfRecordItemProps) {
+  const { t } = useI18n();
   const isGold = tier === "gold";
   const fallbackGradient = getGradientFromTitle(song.title);
 
@@ -188,7 +190,9 @@ function ShelfRecordItem({
                   type="button"
                   onClick={handlePlayClick}
                   aria-label={
-                    isCurrentlyPlaying ? "一時停止" : `${song.title}を試聴`
+                    isCurrentlyPlaying
+                      ? t("common.pause")
+                      : t("songs.previewSongAria", { title: song.title })
                   }
                   className={`absolute right-2 bottom-2 flex h-9 w-9 items-center justify-center rounded-full transition duration-200 active:scale-90 cursor-pointer ${
                     isCurrentlyPlaying
@@ -241,7 +245,7 @@ function ShelfRecordItem({
           </h4>
         </div>
         <p className="mt-0.5 truncate text-[11px] font-medium text-white/55 sm:text-xs">
-          {song.artist || "アーティスト未設定"}
+          {song.artist || t("common.artistUnset")}
         </p>
       </div>
     </div>
@@ -257,6 +261,7 @@ export function FavoritesView({
   onTogglePlay,
   onStartDigestPlay,
 }: FavoritesViewProps) {
+  const { t } = useI18n();
   const favorites = useMemo(
     () =>
       songs
@@ -359,15 +364,15 @@ export function FavoritesView({
                 />
               </span>
               <h2 className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
-                おしきょく棚
+                {t("favorites.title")}
               </h2>
               <span className="rounded-full bg-white/12 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-white/85 ring-1 ring-white/15">
-                BEST ★4〜5
+                BEST ★4–5
               </span>
             </div>
 
-            <p className="mt-1.5 whitespace-nowrap text-[clamp(10px,2.8vw,12px)] text-white/65">
-              特に刺さった曲だけを飾る、自分だけのレコードジャケット棚
+            <p className="mt-1.5 text-xs text-white/65">
+              {t("favorites.subtitle")}
             </p>
 
             {/* Shelf Collection Counts */}
@@ -375,11 +380,15 @@ export function FavoritesView({
               <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/16 px-2.5 py-1 text-amber-200 ring-1 ring-amber-300/35 tabular-nums">
                   <Crown className="h-3 w-3 text-amber-300" />
-                  ★5 殿堂入り {fiveStarSongs.length}枚
+                  {t("favorites.hallOfFameCount", {
+                    count: fiveStarSongs.length,
+                  })}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-white/80 ring-1 ring-white/15 tabular-nums">
                   <Star className="h-3 w-3 fill-amber-300/80 text-amber-300/80" />
-                  ★4 お気に入り {fourStarSongs.length}枚
+                  {t("favorites.favoritesCount", {
+                    count: fourStarSongs.length,
+                  })}
                 </span>
               </div>
             )}
@@ -398,12 +407,12 @@ export function FavoritesView({
                     {isMedleyPlaying ? (
                       <>
                         <Pause className="h-3.5 w-3.5 fill-current" />
-                        一時停止
+                        {t("common.pause")}
                       </>
                     ) : (
                       <>
                         <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />
-                        メドレー再生
+                        {t("favorites.medleyPlay")}
                       </>
                     )}
                   </button>
@@ -412,17 +421,17 @@ export function FavoritesView({
                     <button
                       type="button"
                       onClick={handleShuffleMedleyClick}
-                      title="おしきょくをシャッフルでメドレー再生"
+                      title={t("favorites.shuffleTitle")}
                       className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-semibold text-white/90 transition cursor-pointer"
                     >
                       <Shuffle className="h-3.5 w-3.5" />
-                      シャッフル
+                      {t("favorites.shuffle")}
                     </button>
                   )}
                 </div>
               ) : (
                 <span className="rounded-full bg-white/8 px-3.5 py-2 text-[11px] font-medium text-white/55 ring-1 ring-white/12">
-                  試聴音源のある曲が追加されるとメドレー再生できます
+                  {t("favorites.noPreviewHint")}
                 </span>
               )}
             </div>
@@ -439,10 +448,10 @@ export function FavoritesView({
             <Sparkles className="h-7 w-7 text-amber-300/80" />
           </div>
           <p className="mt-4 text-sm font-bold text-white/90">
-            まだ棚に並ぶ★4〜★5の曲がありません
+            {t("favorites.emptyTitle")}
           </p>
           <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-white/55">
-            曲の詳細画面から「編集」で★4や★5を付けると、このレコード棚にジャケットが自動で並びます
+            {t("favorites.emptyDesc")}
           </p>
         </div>
       ) : (
@@ -462,7 +471,7 @@ export function FavoritesView({
                 <div className="flex items-center gap-2">
                   <Crown className="h-4 w-4 text-amber-300" />
                   <h3 className="text-sm font-extrabold tracking-wide text-amber-200 sm:text-base">
-                    殿堂入り ★5
+                    {t("favorites.shelf5Title")}
                   </h3>
                   <span className="rounded-full bg-amber-400/18 px-2 py-0.5 text-[11px] font-bold text-amber-200 ring-1 ring-amber-300/35 tabular-nums">
                     {fiveStarSongs.length}
@@ -476,7 +485,7 @@ export function FavoritesView({
                     className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold text-amber-200 cursor-pointer"
                   >
                     <Play className="h-3 w-3 translate-x-0.5 fill-current" />
-                    ★5メドレー
+                    {t("favorites.shelf5Medley")}
                   </button>
                 )}
               </div>
@@ -507,7 +516,7 @@ export function FavoritesView({
                 <div className="flex items-center gap-2">
                   <Star className="h-4 w-4 fill-amber-300/85 text-amber-300/85" />
                   <h3 className="text-sm font-bold tracking-wide text-white/90 sm:text-base">
-                    お気に入り ★4
+                    {t("favorites.shelf4Title")}
                   </h3>
                   <span className="rounded-full bg-white/12 px-2 py-0.5 text-[11px] font-semibold text-white/80 tabular-nums">
                     {fourStarSongs.length}
@@ -521,7 +530,7 @@ export function FavoritesView({
                     className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-white/85 cursor-pointer"
                   >
                     <Play className="h-3 w-3 translate-x-0.5 fill-current" />
-                    ★4メドレー
+                    {t("favorites.shelf4Medley")}
                   </button>
                 )}
               </div>

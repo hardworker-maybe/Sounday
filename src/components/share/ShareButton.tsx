@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, Share2, ExternalLink } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface ShareButtonProps {
   path: string;
@@ -14,12 +15,14 @@ interface ShareButtonProps {
 
 export function ShareButton({
   path,
-  label = "URLをコピー",
+  label,
   shareText,
   variant = "subtle",
   showXShare = false,
   className = "",
 }: ShareButtonProps) {
+  const { t } = useI18n();
+  const resolvedLabel = label ?? t("share.copyUrlDefault");
   const [copied, setCopied] = useState(false);
 
   const getFullUrl = () => {
@@ -36,7 +39,7 @@ export function ShareButton({
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // Fallback
-      window.prompt("URLをコピーしてください:", url);
+      window.prompt(t("share.copyUrlPrompt"), url);
     }
   };
 
@@ -62,17 +65,17 @@ export function ShareButton({
         type="button"
         onClick={handleCopy}
         className={`${baseClass} ${className ? "w-full" : ""}`}
-        title={label}
+        title={resolvedLabel}
       >
         {copied ? (
           <>
             <Check className="h-3.5 w-3.5 text-emerald-400" />
-            {variant !== "icon" && <span>コピーしました!</span>}
+            {variant !== "icon" && <span>{t("common.copied")}</span>}
           </>
         ) : (
           <>
             <Share2 className="h-3.5 w-3.5" />
-            {variant !== "icon" && <span>{label}</span>}
+            {variant !== "icon" && <span>{resolvedLabel}</span>}
           </>
         )}
       </button>
@@ -82,10 +85,10 @@ export function ShareButton({
           type="button"
           onClick={handleXShare}
           className="liquid-pill inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-medium text-white transition cursor-pointer"
-          title="Xでシェア"
+          title={t("share.shareOnX")}
         >
           <ExternalLink className="h-3.5 w-3.5" />
-          <span>Xでシェア</span>
+          <span>{t("share.shareOnX")}</span>
         </button>
       )}
     </div>

@@ -34,6 +34,13 @@ export interface ShareCardOptions {
   showMemo?: boolean;
   showWaveform?: boolean;
   fontFamily?: string;
+  labels?: {
+    statSongs: string;
+    statSongsValue: (count: number) => string;
+    statDays: string;
+    statDaysValue: (count: number) => string;
+    statAvg: string;
+  };
 }
 
 export const SHARE_CARD_THEMES: {
@@ -126,7 +133,7 @@ interface ExtractedPalette {
 }
 
 const FONT_SANS =
-  '"Geist", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif';
+  '"Geist", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "PingFang SC", "Microsoft YaHei", "Apple SD Gothic Neo", "Malgun Gothic", "Yu Gothic", system-ui, sans-serif';
 const FONT_MONO =
   '"SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace';
 
@@ -2187,6 +2194,13 @@ export async function renderShareCardToCanvas(
     showMemo: rawOptions.showMemo ?? true,
     showWaveform: rawOptions.showWaveform ?? true,
     fontFamily: rawOptions.fontFamily || FONT_SANS,
+    labels: rawOptions.labels ?? {
+      statSongs: "聴いた曲数",
+      statSongsValue: (count) => `${count} 曲`,
+      statDays: "記録日数",
+      statDaysValue: (count) => `${count} 日`,
+      statAvg: "平均評価",
+    },
   };
   const fontSans = opts.fontFamily;
 
@@ -2803,9 +2817,22 @@ export async function renderShareCardToCanvas(
 
       // 3 Stat Glass Cards
       const stats = [
-        { label: "聴いた曲数", value: `${songs.length} 曲` },
-        { label: "記録日数", value: `${daysCount} 日` },
-        { label: "平均評価", value: `★ ${avgRating}` },
+        {
+          label: opts.labels?.statSongs ?? "聴いた曲数",
+          value: opts.labels?.statSongsValue
+            ? opts.labels.statSongsValue(songs.length)
+            : `${songs.length} 曲`,
+        },
+        {
+          label: opts.labels?.statDays ?? "記録日数",
+          value: opts.labels?.statDaysValue
+            ? opts.labels.statDaysValue(daysCount)
+            : `${daysCount} 日`,
+        },
+        {
+          label: opts.labels?.statAvg ?? "平均評価",
+          value: `★ ${avgRating}`,
+        },
       ];
       const boxW = (maxW - 28) / 3;
       const boxH = isStory ? 132 : 114;
@@ -2886,22 +2913,38 @@ export async function renderShareCardToCanvas(
   }
 }
 
-export function buildSnsShareText(payload: ShareCardPayload): string {
+export interface SnsShareTextLabels {
+  hashtag: string;
+  postDayHeader: (title: string, count: number) => string;
+  postPeriodHeader: (title: string) => string;
+  postPeriodTotals: (songs: number, days: number) => string;
+  postAndMore: (count: number) => string;
+}
+
+export function buildSnsShareText(
+  payload: ShareCardPayload,
+  labels?: SnsShareTextLabels
+): string {
+  const hashtag = labels?.hashtag ?? "#Sounday #音楽ログ";
+
   if (payload.mode === "single" && payload.songs[0]) {
     const s = payload.songs[0];
     const stars = s.rating ? ` ${"★".repeat(s.rating)}` : "";
     const lines = [
       `🎵 Sounday (${s.listened_date})`,
-      `「${s.title}」${s.artist ? ` / ${s.artist}` : ""}${stars}`,
+      `"${s.title}"${s.artist ? ` / ${s.artist}` : ""}${stars}`,
     ];
     if (s.memo) lines.push(`💬 ${s.memo}`);
-    lines.push("#Sounday #音楽ログ");
+    lines.push(hashtag);
     return lines.join("\n");
   }
 
   if (payload.mode === "day") {
+    const header = labels
+      ? labels.postDayHeader(payload.title, payload.songs.length)
+      : `🎧 ${payload.title} の Sounday（${payload.songs.length}曲）`;
     const lines = [
-      `🎧 ${payload.title} の Sounday（${payload.songs.length}曲）`,
+      header,
       "",
       ...payload.songs.map(
         (s, i) =>
@@ -2910,22 +2953,35 @@ export function buildSnsShareText(payload: ShareCardPayload): string {
           }`
       ),
       "",
-      "#Sounday #音楽ログ",
+      hashtag,
     ];
     return lines.join("\n");
   }
 
   const days = new Set(payload.songs.map((s) => s.listened_date)).size;
+  const periodHeader = labels
+    ? labels.postPeriodHeader(payload.title)
+    : `📀 ${payload.title} の Sounday まとめ`;
+  const periodTotals = labels
+    ? labels.postPeriodTotals(payload.songs.length, days)
+    : `合計 ${payload.songs.length}曲 / ${days}日記録`;
+  const moreLine =
+    payload.songs.length > 5
+      ? labels
+        ? labels.postAndMore(payload.songs.length - 5)
+        : `…ほか ${payload.songs.length - 5}曲`
+      : "";
+
   return [
-    `📀 ${payload.title} の Sounday まとめ`,
-    `合計 ${payload.songs.length}曲 / ${days}日記録`,
+    periodHeader,
+    periodTotals,
     "",
     ...payload.songs
       .slice(0, 5)
-      .map((s) => `・${s.title}${s.artist ? ` / ${s.artist}` : ""}`),
-    payload.songs.length > 5 ? `…ほか ${payload.songs.length - 5}曲` : "",
+      .map((s) => `· ${s.title}${s.artist ? ` / ${s.artist}` : ""}`),
+    moreLine,
     "",
-    "#Sounday #音楽ログ",
+    hashtag,
   ]
     .filter((l, idx, arr) => !(l === "" && arr[idx - 1] === ""))
     .join("\n");

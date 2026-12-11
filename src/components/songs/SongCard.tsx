@@ -1,6 +1,7 @@
 "use client";
 
 import { Disc3, Lock, MessageSquareText, Pause, Play, Star } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import type { SongLog, ViewMode } from "@/types/song";
 
 interface SongCardProps {
@@ -48,6 +49,7 @@ export function SongCard({
   onSelect,
   onQuickPlay,
 }: SongCardProps) {
+  const { t } = useI18n();
   const fallbackGradient = getGradientFromTitle(song.title);
 
   const handlePlayClick = (e: React.MouseEvent) => {
@@ -112,7 +114,9 @@ export function SongCard({
               type="button"
               onClick={handlePlayClick}
               aria-label={
-                isCurrentlyPlaying ? "一時停止" : `${song.title}を試聴`
+                isCurrentlyPlaying
+                  ? t("common.pause")
+                  : t("songs.previewSongAria", { title: song.title })
               }
               className={`absolute right-2.5 bottom-2.5 flex h-10 w-10 items-center justify-center rounded-full transition duration-200 active:scale-90 cursor-pointer ${
                 isCurrentlyPlaying
@@ -152,7 +156,7 @@ export function SongCard({
 
           <div className="mt-0.5 flex items-center justify-between gap-2">
             <p className="truncate text-xs text-white/60">
-              {song.artist || "アーティスト未設定"}
+              {song.artist || t("common.artistUnset")}
             </p>
 
             {song.rating ? (
@@ -201,9 +205,9 @@ export function SongCard({
         aria-label={
           song.preview_url
             ? isCurrentlyPlaying
-              ? "一時停止"
-              : `${song.title}を試聴`
-            : `${song.title}の詳細`
+              ? t("common.pause")
+              : t("songs.previewSongAria", { title: song.title })
+            : t("songs.songDetailAria", { title: song.title })
         }
         className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[14px] bg-black/30 shadow-md ring-1 ring-white/20 cursor-pointer"
       >
@@ -251,7 +255,7 @@ export function SongCard({
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-white/65">
           <span className="truncate">
-            {song.artist || "アーティスト未設定"}
+            {song.artist || t("common.artistUnset")}
           </span>
           {song.tags.slice(0, 2).map((tag) => (
             <span
@@ -266,7 +270,10 @@ export function SongCard({
 
       <div className="flex shrink-0 items-center gap-2">
         {song.memo && (
-          <span className="hidden text-white/60 sm:inline-flex" title="感想メモあり">
+          <span
+            className="hidden text-white/60 sm:inline-flex"
+            title={t("songs.hasMemoTitle")}
+          >
             <MessageSquareText className="h-3.5 w-3.5" />
           </span>
         )}

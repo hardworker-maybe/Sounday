@@ -2,8 +2,18 @@
 
 import { useEffect } from "react";
 import { Check, Palette, Sparkles, Type, X } from "lucide-react";
-import { FONTS, getFontDefinition, THEMES } from "@/lib/themes";
+import { FONTS, THEMES } from "@/lib/themes";
 import { useTheme } from "@/components/theme/ThemeProvider";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import {
+  getFontFamilyForLocale,
+  LOCALE_FONT_IDS,
+  normalizeFontIdForLocale,
+} from "@/lib/i18n/localeFonts";
+import {
+  getLocalizedFontMeta,
+  getLocalizedThemeMeta,
+} from "@/lib/i18n/themeLabels";
 
 interface ThemeStudioModalProps {
   open: boolean;
@@ -11,6 +21,7 @@ interface ThemeStudioModalProps {
 }
 
 export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
+  const { locale, t } = useI18n();
   const {
     themeId,
     theme,
@@ -31,7 +42,13 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
 
   if (!open) return null;
 
-  const recommendedFont = getFontDefinition(theme.defaultFont);
+  const activeThemeMeta = getLocalizedThemeMeta(theme.id, t);
+  const recommendedFontId = normalizeFontIdForLocale(theme.defaultFont, locale);
+  const effectiveFontId = normalizeFontIdForLocale(resolvedFontId, locale);
+  const recommendedFontMeta = getLocalizedFontMeta(recommendedFontId, t);
+  const resolvedFontMeta = getLocalizedFontMeta(effectiveFontId, t);
+  const localeFontIds = LOCALE_FONT_IDS[locale];
+  const visibleFonts = FONTS.filter((f) => localeFontIds.includes(f.id));
 
   return (
     <div
@@ -41,7 +58,7 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="テーマとフォント設定"
+        aria-label={t("theme.modalAria")}
         className="liquid-sheet flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -53,10 +70,10 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
             </span>
             <div className="min-w-0">
               <h2 className="truncate text-sm font-bold text-white">
-                テーマ・フォント
+                {t("theme.title")}
               </h2>
               <p className="truncate text-[11px] text-white/55">
-                タップするとすぐにアプリの雰囲気が切り替わります
+                {t("theme.subtitle")}
               </p>
             </div>
           </div>
@@ -64,7 +81,7 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
           <button
             type="button"
             onClick={onClose}
-            aria-label="閉じる"
+            aria-label={t("common.close")}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/80 transition hover:bg-white/20 cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -78,16 +95,17 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-1.5 text-xs font-bold text-white/85">
                 <Sparkles className="h-3.5 w-3.5 text-rose-300" />
-                テーマ（7しゅるい）
+                {t("theme.themesHeading")}
               </h3>
               <span className="text-[11px] text-white/50">
-                選択中：{theme.name}
+                {t("theme.selectedLabel", { name: activeThemeMeta.name })}
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {THEMES.map((item) => {
                 const selected = item.id === themeId;
+                const itemMeta = getLocalizedThemeMeta(item.id, t);
                 return (
                   <button
                     key={item.id}
@@ -116,7 +134,9 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
                           color: item.previewText,
                         }}
                       >
-                        {item.mode === "light" ? "ライト" : "ダーク"}
+                        {item.mode === "light"
+                          ? t("theme.modeLight")
+                          : t("theme.modeDark")}
                       </span>
                     </div>
 
@@ -144,10 +164,10 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
                     <div className="mt-auto flex items-center justify-between gap-1">
                       <div className="min-w-0">
                         <div className="truncate text-xs font-bold leading-tight">
-                          {item.name}
+                          {itemMeta.name}
                         </div>
                         <div className="truncate text-[10px] opacity-70 mt-0.5">
-                          {item.tagline}
+                          {itemMeta.tagline}
                         </div>
                       </div>
                       {selected && (
@@ -155,7 +175,13 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
                           className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full shadow-sm"
                           style={{
                             background: item.previewAccent,
-                            color: item.id === "yurucafe" || item.id === "yumekawa" || item.id === "shinkai" || item.id === "retro" ? "#1c1917" : "#ffffff",
+                            color:
+                              item.id === "yurucafe" ||
+                              item.id === "yumekawa" ||
+                              item.id === "shinkai" ||
+                              item.id === "retro"
+                                ? "#1c1917"
+                                : "#ffffff",
                           }}
                         >
                           <Check className="h-3 w-3 stroke-[3]" />
@@ -173,12 +199,14 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-1.5 text-xs font-bold text-white/85">
                 <Type className="h-3.5 w-3.5 text-sky-300" />
-                フォント
+                {t("theme.fontHeading")}
               </h3>
               <span className="text-[11px] text-white/50">
                 {fontPreference === "theme"
-                  ? `おまかせ（${recommendedFont.name}）`
-                  : getFontDefinition(resolvedFontId).name}
+                  ? t("theme.fontAutoSelected", {
+                      name: recommendedFontMeta.name,
+                    })
+                  : resolvedFontMeta.name}
               </span>
             </div>
 
@@ -193,9 +221,14 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
               }`}
             >
               <div className="min-w-0">
-                <div className="text-xs font-bold">テーマにおまかせ</div>
+                <div className="text-xs font-bold">
+                  {t("theme.fontAutoTitle")}
+                </div>
                 <div className="text-[10px] opacity-75">
-                  「{theme.name}」のおすすめ（{recommendedFont.name}）に自動連動
+                  {t("theme.fontAutoDesc", {
+                    theme: activeThemeMeta.name,
+                    font: recommendedFontMeta.name,
+                  })}
                 </div>
               </div>
               {fontPreference === "theme" && (
@@ -205,8 +238,11 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
 
             {/* Individual Font Cards */}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {FONTS.map((font) => {
-                const selected = fontPreference === font.id;
+              {visibleFonts.map((font) => {
+                const selected =
+                  fontPreference !== "theme" && effectiveFontId === font.id;
+                const fontMeta = getLocalizedFontMeta(font.id, t);
+                const fontFamily = getFontFamilyForLocale(font.id, locale);
                 return (
                   <button
                     key={font.id}
@@ -221,20 +257,20 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
                     <div className="flex items-center justify-between gap-1">
                       <span
                         className="text-xs font-bold"
-                        style={{ fontFamily: font.cssVar }}
+                        style={{ fontFamily }}
                       >
-                        {font.name}
+                        {fontMeta.name}
                       </span>
                       {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
                     </div>
                     <div
                       className="mt-1 truncate text-sm leading-snug opacity-90"
-                      style={{ fontFamily: font.cssVar }}
+                      style={{ fontFamily }}
                     >
-                      {font.sample}
+                      {fontMeta.sample}
                     </div>
                     <div className="mt-1 truncate text-[10px] opacity-55">
-                      {font.familyLabel}
+                      {fontMeta.familyLabel}
                     </div>
                   </button>
                 );
@@ -250,7 +286,7 @@ export function ThemeStudioModal({ open, onClose }: ThemeStudioModalProps) {
             onClick={onClose}
             className="liquid-cta rounded-full px-5 py-2 text-xs font-bold cursor-pointer"
           >
-            完了
+            {t("common.done")}
           </button>
         </div>
       </div>
