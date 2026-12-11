@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Disc3,
   Loader2,
   Lock,
   Mail,
@@ -11,6 +10,7 @@ import {
   User,
   UserPlus,
 } from "lucide-react";
+import { SoundayIcon } from "@/components/brand/SoundayIcon";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { createClient } from "@/lib/supabase/client";
@@ -158,9 +158,7 @@ export function AuthStartScreen({
         <div className="liquid-glass-strong rounded-[32px] border border-white/12 p-6 shadow-2xl sm:p-7">
           {/* Brand Header */}
           <div className="mb-6 flex flex-col items-center text-center">
-            <div className="liquid-cta mb-3.5 flex h-13 w-13 items-center justify-center rounded-2xl text-white shadow-lg shadow-rose-500/25">
-              <Disc3 className="h-7 w-7" />
-            </div>
+            <SoundayIcon className="mb-3.5 h-14 w-14 shadow-lg shadow-rose-500/25" />
             <h1 className="text-2xl font-bold tracking-tight text-white">
               Sounday
             </h1>

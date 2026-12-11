@@ -1,6 +1,7 @@
 "use client";
 
-import { Disc3, RefreshCw, WifiOff } from "lucide-react";
+import { RefreshCw, WifiOff } from "lucide-react";
+import { SoundayIcon } from "@/components/brand/SoundayIcon";
 import { useI18n } from "@/components/i18n/I18nProvider";
 
 export default function OfflinePage() {
@@ -14,7 +15,7 @@ export default function OfflinePage() {
         </div>
 
         <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/75">
-          <Disc3 className="h-3.5 w-3.5 text-rose-300" />
+          <SoundayIcon className="h-4 w-4" />
           Sounday
         </div>
 
