@@ -103,31 +103,31 @@ export function AudioPreviewPlayer({
   return (
     <div
       className={`liquid-glass rounded-[22px] ${
-        compact ? "px-3 py-2.5" : "p-4"
+        compact ? "px-3 py-2.5" : "p-3.5 sm:p-4"
       }`}
     >
       <audio ref={audioRef} src={previewUrl} preload="metadata" />
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5 sm:gap-3">
         <button
           type="button"
           onClick={togglePlay}
           aria-label={isPlaying ? "一時停止" : `${title ?? "曲"}を30秒試聴`}
-          className="liquid-cta flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white cursor-pointer"
+          className="liquid-cta flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white cursor-pointer sm:h-11 sm:w-11"
         >
           {isPlaying ? (
-            <Pause className="h-5 w-5 fill-current" />
+            <Pause className="h-4.5 w-4.5 fill-current sm:h-5 sm:w-5" />
           ) : (
-            <Play className="h-5 w-5 translate-x-0.5 fill-current" />
+            <Play className="h-4.5 w-4.5 translate-x-0.5 fill-current sm:h-5 sm:w-5" />
           )}
         </button>
 
         <div className="min-w-0 flex-1">
-          <div className="mb-1.5 flex items-center justify-between text-xs text-zinc-400">
-            <span className="font-medium text-zinc-200">
-              {isPlaying ? "30秒プレビュー再生中..." : "30秒プレビュー"}
+          <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] text-zinc-400 sm:text-xs">
+            <span className="truncate whitespace-nowrap font-medium text-zinc-200">
+              {isPlaying ? "30秒プレビュー再生中" : "30秒プレビュー"}
             </span>
-            <span className="tabular-nums">
+            <span className="shrink-0 whitespace-nowrap tabular-nums">
               {formatSeconds(currentTime)} / {formatSeconds(duration)}
             </span>
           </div>

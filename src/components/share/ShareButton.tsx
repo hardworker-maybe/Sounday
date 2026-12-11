@@ -9,6 +9,7 @@ interface ShareButtonProps {
   shareText?: string;
   variant?: "primary" | "subtle" | "icon";
   showXShare?: boolean;
+  className?: string;
 }
 
 export function ShareButton({
@@ -17,6 +18,7 @@ export function ShareButton({
   shareText,
   variant = "subtle",
   showXShare = false,
+  className = "",
 }: ShareButtonProps) {
   const [copied, setCopied] = useState(false);
 
@@ -49,17 +51,17 @@ export function ShareButton({
 
   const baseClass =
     variant === "primary"
-      ? "liquid-cta inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer"
+      ? "liquid-cta inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer"
       : variant === "icon"
       ? "liquid-pill inline-flex h-9 w-9 items-center justify-center rounded-xl text-white transition cursor-pointer"
-      : "liquid-pill inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-white transition cursor-pointer";
+      : "liquid-pill inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-medium text-white transition cursor-pointer";
 
   return (
-    <div className="inline-flex items-center gap-1.5">
+    <div className={`inline-flex items-center gap-1.5 ${className}`}>
       <button
         type="button"
         onClick={handleCopy}
-        className={baseClass}
+        className={`${baseClass} ${className ? "w-full" : ""}`}
         title={label}
       >
         {copied ? (

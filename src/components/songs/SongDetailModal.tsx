@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import {
   Calendar,
   ChevronDown,
   ChevronUp,
   Disc3,
-  ExternalLink,
   Globe,
   Lock,
   Music2,
@@ -336,42 +334,60 @@ export function SongDetailModal({
                 href={appleMusicUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-2.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20"
+                className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-rose-500/25 bg-rose-500/10 px-2 py-2.5 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/20 sm:px-3 sm:text-xs"
               >
-                Apple Music
-                <ExternalLink className="h-3 w-3" />
+                <svg
+                  className="h-3.5 w-3.5 shrink-0 fill-current"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M19.5 3.25a.75.75 0 0 0-.84-.16l-9.5 3.16a.75.75 0 0 0-.51.71v8.87a3.25 3.25 0 1 0 1.5 2.74V11.2l8-2.66v5.29a3.25 3.25 0 1 0 1.5 2.74V3.87a.75.75 0 0 0-.15-.62Z" />
+                </svg>
+                <span>Apple Music</span>
               </a>
               <a
                 href={youtubeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/20"
+                className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-red-500/25 bg-red-500/10 px-2 py-2.5 text-[11px] font-semibold text-red-200 transition hover:bg-red-500/20 sm:px-3 sm:text-xs"
               >
-                YouTube
-                <ExternalLink className="h-3 w-3" />
+                <svg
+                  className="h-3.5 w-3.5 shrink-0 fill-current"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M21.58 7.19a2.75 2.75 0 0 0-1.94-1.95C17.93 4.75 12 4.75 12 4.75s-5.93 0-7.64.49a2.75 2.75 0 0 0-1.94 1.95C1.93 8.91 1.93 12 1.93 12s0 3.09.49 4.81a2.75 2.75 0 0 0 1.94 1.95c1.71.49 7.64.49 7.64.49s5.93 0 7.64-.49a2.75 2.75 0 0 0 1.94-1.95c.49-1.72.49-4.81.49-4.81s0-3.09-.49-4.81ZM10 15.1V8.9l5.2 3.1-5.2 3.1Z" />
+                </svg>
+                <span>YouTube</span>
               </a>
               <a
                 href={spotifyUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+                className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-2 py-2.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/20 sm:px-3 sm:text-xs"
               >
-                Spotify
-                <ExternalLink className="h-3 w-3" />
+                <svg
+                  className="h-3.5 w-3.5 shrink-0 fill-current"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm4.58 14.43a.74.74 0 0 1-1.03.24c-2.82-1.72-6.37-2.11-10.55-1.16a.75.75 0 0 1-.33-1.46c4.57-1.05 8.49-.6 11.67 1.34a.75.75 0 0 1 .24 1.04Zm1.22-2.72a.93.93 0 0 1-1.29.31c-3.23-1.98-8.15-2.56-11.97-1.4a.94.94 0 1 1-.54-1.8c4.36-1.32 9.78-.68 13.49 1.6a.94.94 0 0 1 .31 1.29Zm.11-2.83C14.04 8.58 7.66 8.37 3.96 9.5a1.12 1.12 0 1 1-.65-2.15c4.24-1.29 11.3-1.04 15.74 1.6a1.12 1.12 0 0 1-1.14 1.93Z" />
+                </svg>
+                <span>Spotify</span>
               </a>
             </div>
           </div>
 
           {/* Action Bar */}
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="mt-6 flex flex-col gap-2.5 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
               {onOpenShareCard && (
                 <button
                   type="button"
                   onClick={() => onOpenShareCard(song)}
-                  className="liquid-cta inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                  className="liquid-cta inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer sm:w-auto"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
                   共有カード生成
                 </button>
               )}
@@ -381,25 +397,19 @@ export function SongDetailModal({
                 shareText={`Sounday 「${song.title}」${
                   song.artist ? ` - ${song.artist}` : ""
                 }`}
+                className="w-full sm:w-auto"
               />
-              <Link
-                href={`/share/${song.id}`}
-                className="liquid-pill inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-medium text-white transition"
-              >
-                シェアページ
-                <ExternalLink className="h-3 w-3" />
-              </Link>
             </div>
 
             {!readOnly && (
-              <div className="flex items-center gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                 {onEdit && (
                   <button
                     type="button"
                     onClick={() => onEdit(song)}
-                    className="liquid-pill inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer"
+                    className="liquid-pill inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer sm:w-auto"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Pencil className="h-3.5 w-3.5 shrink-0" />
                     編集
                   </button>
                 )}
@@ -410,12 +420,12 @@ export function SongDetailModal({
                       type="button"
                       onClick={handleDelete}
                       disabled={isDeleting}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-500 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-500 disabled:opacity-50 cursor-pointer sm:w-auto"
                     >
                       {isDeleting ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                       ) : (
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3.5 w-3.5 shrink-0" />
                       )}
                       本当に削除する
                     </button>
@@ -423,9 +433,9 @@ export function SongDetailModal({
                     <button
                       type="button"
                       onClick={() => setConfirmDelete(true)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-300 transition hover:bg-red-500/20 cursor-pointer"
+                      className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-300 transition hover:bg-red-500/20 cursor-pointer sm:w-auto"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3.5 w-3.5 shrink-0" />
                       削除
                     </button>
                   ))}

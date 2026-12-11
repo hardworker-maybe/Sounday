@@ -24,18 +24,18 @@ interface SongFormModalProps {
   onSubmit: (input: SongLogInput, editingId?: string) => Promise<void> | void;
 }
 
-const PRESET_TAGS = [
-  "J-POP",
-  "ロック",
-  "ボカロ",
-  "洋楽",
-  "シティポップ",
-  "アニソン",
-  "チル",
-  "エモい",
-  "ドライブ",
-  "お気に入り",
-];
+const TAG_GROUPS = [
+  {
+    label: "ジャンル",
+    tags: ["J-POP", "ロック", "洋楽", "シティポップ", "ボカロ", "アニソン"],
+  },
+  {
+    label: "雰囲気・シーン",
+    tags: ["チル", "エモい", "ドライブ", "お気に入り"],
+  },
+] as const;
+
+const ALL_PRESET_TAGS: readonly string[] = TAG_GROUPS.flatMap((g) => g.tags);
 
 function getTodayIso(): string {
   const now = new Date();
@@ -199,6 +199,16 @@ export function SongFormModal({
     setTags(tags.filter((t) => t !== target));
   };
 
+  const toggleTag = (target: string) => {
+    if (tags.includes(target)) {
+      removeTag(target);
+    } else {
+      setTags([...tags, target]);
+    }
+  };
+
+  const customTags = tags.filter((t) => !ALL_PRESET_TAGS.includes(t));
+
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
@@ -275,7 +285,7 @@ export function SongFormModal({
             <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
               曲名 <span className="text-rose-400">*</span>
               <span className="ml-2 font-normal text-zinc-500">
-                入力すると iTunes から候補をサジェストします
+                アーティスト名・アルバム名でも検索できます
               </span>
             </label>
             <div className="relative">
@@ -285,7 +295,7 @@ export function SongFormModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
-                placeholder="例: ソラニン、Week End、Rather Be..."
+                placeholder="曲名・アーティスト名・アルバム名で検索..."
                 className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-2.5 pr-10 pl-10 text-sm text-white placeholder:text-zinc-500 focus:border-rose-400 focus:outline-none"
                 required
               />
@@ -388,7 +398,7 @@ export function SongFormModal({
                 type="text"
                 value={artist}
                 onChange={(e) => setArtist(e.target.value)}
-                placeholder="例: ASIAN KUNG-FU GENERATION"
+                placeholder="アーティスト名を入力"
                 className="w-full rounded-2xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-rose-400 focus:outline-none"
               />
             </div>
@@ -468,72 +478,6 @@ export function SongFormModal({
             </div>
           </div>
 
-          {/* Tags */}
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
-              タグ（ジャンル・雰囲気）
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addTag(tagInput);
-                  }
-                }}
-                placeholder="タグを入力して Enter..."
-                className="flex-1 rounded-2xl border border-white/15 bg-white/[0.04] px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-rose-400 focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => addTag(tagInput)}
-                className="inline-flex items-center gap-1 rounded-2xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-white/10 cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                追加
-              </button>
-            </div>
-
-            {/* Active tags */}
-            {tags.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2.5 py-1 text-xs font-medium text-rose-200"
-                  >
-                    #{tag}
-                    <button
-                      type="button"
-                      onClick={() => removeTag(tag)}
-                      className="rounded-full p-0.5 hover:bg-white/10 cursor-pointer"
-                      aria-label={`${tag}を削除`}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {/* Preset tag pills */}
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {PRESET_TAGS.filter((t) => !tags.includes(t)).map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => addTag(preset)}
-                  className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-zinc-400 transition hover:border-white/25 hover:text-zinc-200 cursor-pointer"
-                >
-                  + {preset}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* Memo */}
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
@@ -543,19 +487,19 @@ export function SongFormModal({
               rows={3}
               value={memo}
               onChange={(e) => setMemo(e.target.value)}
-              placeholder="サビのコード進行が最高、ギターの音色が好き、など..."
+              placeholder="聴いたときの気分や、好きだったポイントなどをメモ..."
               className="w-full rounded-2xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-rose-400 focus:outline-none"
             />
           </div>
 
-          {/* Advanced (BPM / Key / External URL) */}
+          {/* Advanced (Tags / BPM / Key / External URL) */}
           <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
             <button
               type="button"
               onClick={() => setShowAdvanced((v) => !v)}
               className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-semibold text-zinc-400 hover:text-zinc-200 cursor-pointer"
             >
-              <span>詳細オプション（BPM・キー・外部リンク）</span>
+              <span>詳細オプション</span>
               {showAdvanced ? (
                 <ChevronUp className="h-4 w-4" />
               ) : (
@@ -564,8 +508,113 @@ export function SongFormModal({
             </button>
 
             {showAdvanced && (
-              <div className="space-y-3 border-t border-white/10 p-4">
-                <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-4 border-t border-white/10 p-4">
+                {/* Tags */}
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <label className="text-xs font-medium text-zinc-400">
+                      タグ
+                    </label>
+                    {tags.length > 0 && (
+                      <div className="flex items-center gap-2 text-[11px]">
+                        <span className="text-rose-300/90">
+                          {tags.length}件選択中
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setTags([])}
+                          className="text-zinc-500 transition hover:text-zinc-300 cursor-pointer"
+                        >
+                          すべて解除
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
+                    {TAG_GROUPS.map((group) => (
+                      <div key={group.label}>
+                        <div className="mb-1.5 text-[10px] font-medium tracking-wide text-zinc-500">
+                          {group.label}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {group.tags.map((preset) => {
+                            const isSelected = tags.includes(preset);
+                            return (
+                              <button
+                                key={preset}
+                                type="button"
+                                onClick={() => toggleTag(preset)}
+                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                                  isSelected
+                                    ? "border-rose-400/40 bg-rose-500/20 text-rose-200"
+                                    : "border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
+                                }`}
+                              >
+                                {isSelected && <Check className="h-3 w-3" />}
+                                {preset}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+
+                    {/* Custom tags */}
+                    {customTags.length > 0 && (
+                      <div className="border-t border-white/[0.06] pt-2.5">
+                        <div className="mb-1.5 text-[10px] font-medium tracking-wide text-zinc-500">
+                          追加したタグ
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {customTags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="inline-flex items-center gap-1 rounded-full border border-rose-400/40 bg-rose-500/20 px-2.5 py-0.5 text-[11px] font-medium text-rose-200"
+                            >
+                              #{tag}
+                              <button
+                                type="button"
+                                onClick={() => removeTag(tag)}
+                                className="rounded-full p-0.5 hover:bg-white/10 cursor-pointer"
+                                aria-label={`${tag}を削除`}
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Custom tag input */}
+                    <div className="flex gap-2 border-t border-white/[0.06] pt-2.5">
+                      <input
+                        type="text"
+                        value={tagInput}
+                        onChange={(e) => setTagInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            addTag(tagInput);
+                          }
+                        }}
+                        placeholder="自由入力でタグを追加..."
+                        className="flex-1 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:border-rose-400 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => addTag(tagInput)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/10 cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        追加
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 border-t border-white/[0.08] pt-3.5">
                   <div>
                     <label className="mb-1 block text-xs text-zinc-400">
                       BPM
@@ -576,7 +625,7 @@ export function SongFormModal({
                       max={400}
                       value={bpm}
                       onChange={(e) => setBpm(e.target.value)}
-                      placeholder="例: 132"
+                      placeholder="例: 120"
                       className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:border-rose-400 focus:outline-none"
                     />
                   </div>
@@ -588,7 +637,7 @@ export function SongFormModal({
                       type="text"
                       value={musicalKey}
                       onChange={(e) => setMusicalKey(e.target.value)}
-                      placeholder="例: C#m / E major"
+                      placeholder="例: C / Am"
                       className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-zinc-600 focus:border-rose-400 focus:outline-none"
                     />
                   </div>

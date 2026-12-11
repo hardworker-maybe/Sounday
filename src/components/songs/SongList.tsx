@@ -53,6 +53,13 @@ import { FloatingMiniPlayer } from "./FloatingMiniPlayer";
 import { LiquidCalendarModal } from "./LiquidCalendarModal";
 import { InsightsView } from "./InsightsView";
 import { FavoritesView } from "./FavoritesView";
+import {
+  PeriodFilterBar,
+  filterSongsByPeriod,
+  formatPeriodDateStamp,
+  formatPeriodLabel,
+  type PeriodFilter,
+} from "./PeriodFilterBar";
 import { FriendsView } from "@/components/friends/FriendsView";
 import { FavoriteSongPickerModal } from "@/components/friends/FavoriteSongPickerModal";
 import { ShareCardModal } from "@/components/share/ShareCardModal";
@@ -126,7 +133,9 @@ export function SongList({
 
   const [activeSection, setActiveSection] = useState<NavSection>("day");
   const [viewMode, setViewMode] = useState<ViewMode>("date");
-  const [selectedMonth, setSelectedMonth] = useState<string>("2026-12");
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilter>({
+    mode: "thisMonth",
+  });
   const [spotlightDate, setSpotlightDate] = useState<string>(() =>
     getTodayIso()
   );
@@ -280,6 +289,8 @@ export function SongList({
   }, [allDatesGrouped, activeSpotlightDate, todayIso]);
 
   // Available months
+  const currentMonth = todayIso.slice(0, 7);
+
   const availableMonths = useMemo(() => {
     const set = new Set<string>();
     for (const s of songs) {
@@ -287,19 +298,6 @@ export function SongList({
     }
     return Array.from(set).sort((a, b) => b.localeCompare(a));
   }, [songs]);
-
-  useEffect(() => {
-    if (
-      selectedMonth !== "all" &&
-      availableMonths.length > 0 &&
-      !availableMonths.includes(selectedMonth)
-    ) {
-      const nextMonth = availableMonths[0];
-      queueMicrotask(() => {
-        setSelectedMonth(nextMonth);
-      });
-    }
-  }, [availableMonths, selectedMonth]);
 
   // All tags sorted by usage
   const allTags = useMemo(() => {
@@ -319,11 +317,27 @@ export function SongList({
     [songs]
   );
 
-  // Month-filtered songs
-  const monthSongs = useMemo(() => {
-    if (selectedMonth === "all") return songs;
-    return songs.filter((s) => s.listened_date.startsWith(selectedMonth));
-  }, [songs, selectedMonth]);
+  // Period-filtered songs
+  const monthSongs = useMemo(
+    () => filterSongsByPeriod(songs, periodFilter, currentMonth),
+    [songs, periodFilter, currentMonth]
+  );
+
+  const periodLabel = useMemo(
+    () => formatPeriodLabel(periodFilter, currentMonth),
+    [periodFilter, currentMonth]
+  );
+
+  const periodExplicitLabel = useMemo(
+    () =>
+      formatPeriodLabel(periodFilter, currentMonth, { explicitMonth: true }),
+    [periodFilter, currentMonth]
+  );
+
+  const periodDateStamp = useMemo(
+    () => formatPeriodDateStamp(periodFilter, currentMonth),
+    [periodFilter, currentMonth]
+  );
 
   // Fully filtered songs for library
   const filteredSongs = useMemo(() => {
@@ -368,7 +382,9 @@ export function SongList({
       activeSection === "day"
         ? activeSpotlightSongs
         : activeSection === "favorites"
-        ? songs.filter((s) => (s.rating ?? 0) >= 4)
+        ? songs
+            .filter((s) => (s.rating ?? 0) >= 4)
+            .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
         : filteredSongs;
     const withPreview = source.filter((s) => Boolean(s.preview_url));
     if (withPreview.length > 0) return withPreview;
@@ -1330,13 +1346,13 @@ export function SongList({
                   <button
                     type="button"
                     onClick={() => setShowFilters((v) => !v)}
-                    className={`inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition active:scale-95 cursor-pointer ${
+                    className={`inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-semibold transition active:scale-95 cursor-pointer ${
                       showFilters || activeFilterCount > 0
                         ? "liquid-pill-active"
                         : "liquid-pill text-white/90"
                     }`}
                   >
-                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
                     <span>絞り込み</span>
                     {activeFilterCount > 0 && (
                       <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
@@ -1373,43 +1389,27 @@ export function SongList({
                   </div>
                 </div>
 
-                {/* Active tag / month quick strip */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMonth("all")}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                      selectedMonth === "all"
-                        ? "liquid-pill-active"
-                        : "liquid-pill text-white/80"
-                    }`}
-                  >
-                    全期間
-                  </button>
-                  {availableMonths.map((month) => (
-                    <button
-                      key={month}
-                      type="button"
-                      onClick={() => setSelectedMonth(month)}
-                      className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                        selectedMonth === month
-                          ? "liquid-pill-active"
-                          : "liquid-pill text-white/80"
-                      }`}
-                    >
-                      {formatMonthLabel(month)}
-                    </button>
-                  ))}
+                {/* Period filter bar + active tag chip */}
+                <div className="space-y-2">
+                  <PeriodFilterBar
+                    value={periodFilter}
+                    currentMonth={currentMonth}
+                    availableMonths={availableMonths}
+                    todayIso={todayIso}
+                    onChange={setPeriodFilter}
+                  />
 
                   {selectedTag && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedTag(null)}
-                      className="inline-flex items-center gap-1 rounded-full bg-rose-500/25 px-3 py-1 text-xs font-semibold text-rose-200 ring-1 ring-rose-400/40 cursor-pointer"
-                    >
-                      #{selectedTag}
-                      <X className="h-3 w-3" />
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTag(null)}
+                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-rose-500/25 px-3 py-1 text-xs font-semibold text-rose-200 ring-1 ring-rose-400/40 cursor-pointer"
+                      >
+                        #{selectedTag}
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -1583,7 +1583,7 @@ export function SongList({
           )}
 
           {/* ------------------------------------------------------------
-              VIEW 3: 「お気に入り」 (★4-5 Shelf + Digest Playback)
+              VIEW 3: 「お気に入り」 (★4-5 Record Shelf + Medley Playback)
              ------------------------------------------------------------ */}
           {activeSection === "favorites" && (
             <FavoritesView
@@ -1592,8 +1592,11 @@ export function SongList({
               isAudioPlaying={isAudioPlaying}
               onSelectSong={setSelectedSong}
               onQuickPlay={handleQuickPlay}
+              onTogglePlay={() => setIsAudioPlaying((p) => !p)}
               onStartDigestPlay={(list) => {
                 if (list.length > 0) {
+                  setExternalPlayingSong(list[0]);
+                  setExternalQueue(list);
                   setPlayingSongId(list[0].id);
                   setIsAudioPlaying(true);
                 }
@@ -1602,20 +1605,21 @@ export function SongList({
           )}
 
           {/* ------------------------------------------------------------
-              VIEW 4: 「インサイト」 (Stats, Rankings, Rediscovery, Excel)
+              VIEW 4: 「あしあと」 (Stats, Rankings, Rediscovery, Excel)
              ------------------------------------------------------------ */}
           {activeSection === "insights" && (
             <InsightsView
               songs={songs}
               monthSongs={monthSongs}
-              selectedMonth={selectedMonth}
+              periodFilter={periodFilter}
+              currentMonth={currentMonth}
               availableMonths={availableMonths}
-              monthLabel={formatMonthLabel(selectedMonth)}
+              monthLabel={periodLabel}
               todayIso={todayIso}
               playingSongId={playingSongId}
               isAudioPlaying={isAudioPlaying}
               readOnly={readOnly}
-              onSelectMonth={setSelectedMonth}
+              onChangePeriod={setPeriodFilter}
               onSelectSong={setSelectedSong}
               onQuickPlay={handleQuickPlay}
               onQuickAddSong={handleQuickAddRecommended}
@@ -1624,11 +1628,8 @@ export function SongList({
                   payload: {
                     mode: "month",
                     songs: monthSongs,
-                    title: formatMonthLabel(selectedMonth),
-                    dateLabel:
-                      selectedMonth === "all"
-                        ? "ALL TIME"
-                        : selectedMonth.replace("-", "."),
+                    title: periodExplicitLabel,
+                    dateLabel: periodDateStamp,
                     username: activeProfile.username,
                   },
                   sharePath: `/u/${activeProfile.username}`,
@@ -1804,8 +1805,14 @@ export function SongList({
         isOpen={isShareHubOpen}
         songs={songs}
         monthSongs={monthSongs}
-        selectedMonth={selectedMonth}
-        monthLabel={formatMonthLabel(selectedMonth)}
+        selectedMonth={
+          periodFilter.mode === "all"
+            ? "all"
+            : periodFilter.mode === "thisMonth"
+            ? currentMonth
+            : periodDateStamp
+        }
+        monthLabel={periodExplicitLabel}
         profile={activeProfile}
         onClose={() => setIsShareHubOpen(false)}
         onOpenCardStudio={(payload, sharePath) =>

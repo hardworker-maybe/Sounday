@@ -16,18 +16,20 @@ import {
 } from "lucide-react";
 import type { SongLog, SongLogInput } from "@/types/song";
 import { RecommendationsSection } from "./RecommendationsSection";
+import { PeriodFilterBar, type PeriodFilter } from "./PeriodFilterBar";
 
 interface InsightsViewProps {
   songs: SongLog[];
   monthSongs: SongLog[];
-  selectedMonth: string;
+  periodFilter: PeriodFilter;
+  currentMonth: string;
   availableMonths: string[];
   monthLabel: string;
   todayIso: string;
   playingSongId: string | null;
   isAudioPlaying: boolean;
   readOnly: boolean;
-  onSelectMonth: (month: string) => void;
+  onChangePeriod: (next: PeriodFilter) => void;
   onSelectSong: (song: SongLog) => void;
   onQuickPlay: (song: SongLog) => void;
   onQuickAddSong: (input: SongLogInput) => Promise<void> | void;
@@ -35,12 +37,6 @@ interface InsightsViewProps {
   onSelectTagFilter: (tag: string) => void;
   onTriggerExcelImport: () => void;
   onExportExcel: () => void;
-}
-
-function formatMonthLabel(monthKey: string): string {
-  if (monthKey === "all") return "全期間";
-  const [y, m] = monthKey.split("-");
-  return `${y}年${Number(m)}月`;
 }
 
 function calculateStreak(songs: SongLog[]): number {
@@ -68,14 +64,15 @@ function calculateStreak(songs: SongLog[]): number {
 export function InsightsView({
   songs,
   monthSongs,
-  selectedMonth,
+  periodFilter,
+  currentMonth,
   availableMonths,
   monthLabel,
   todayIso,
   playingSongId,
   isAudioPlaying,
   readOnly,
-  onSelectMonth,
+  onChangePeriod,
   onSelectSong,
   onQuickPlay,
   onQuickAddSong,
@@ -145,50 +142,31 @@ export function InsightsView({
 
   return (
     <div className="space-y-4">
-      {/* Header + Month Switcher + Monthly Share Card CTA */}
-      <section className="liquid-glass-strong flex flex-wrap items-center justify-between gap-3 rounded-[26px] p-4 sm:p-5">
-        <div>
-          <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
-            Recap
-          </h2>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => onSelectMonth("all")}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                selectedMonth === "all"
-                  ? "liquid-pill-active"
-                  : "liquid-pill text-white/80"
-              }`}
-            >
-              全期間
-            </button>
-            {availableMonths.map((month) => (
-              <button
-                key={month}
-                type="button"
-                onClick={() => onSelectMonth(month)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                  selectedMonth === month
-                    ? "liquid-pill-active"
-                    : "liquid-pill text-white/80"
-                }`}
-              >
-                {formatMonthLabel(month)}
-              </button>
-            ))}
-          </div>
-        </div>
+      {/* Header + Period Filter + Monthly Share Card CTA */}
+      <section className="liquid-glass-strong flex flex-col gap-3 rounded-[26px] p-4 sm:p-5">
+        <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
+          あしあと
+        </h2>
+
+        <PeriodFilterBar
+          value={periodFilter}
+          currentMonth={currentMonth}
+          availableMonths={availableMonths}
+          todayIso={todayIso}
+          onChange={onChangePeriod}
+        />
 
         {monthSongs.length > 0 && (
-          <button
-            type="button"
-            onClick={onOpenMonthlyCard}
-            className="liquid-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white cursor-pointer"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {monthLabel} のまとめカードを作る
-          </button>
+          <div className="pt-0.5">
+            <button
+              type="button"
+              onClick={onOpenMonthlyCard}
+              className="liquid-cta inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold text-white cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              {monthLabel} のまとめカードを作る
+            </button>
+          </div>
         )}
       </section>
 

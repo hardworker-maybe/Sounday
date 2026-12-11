@@ -975,3 +975,101 @@ html[data-theme-mode="light"] .text-violet-300 {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-thumb-hover);
 }
+
+/* =========================================================
+   Record / CD Jacket Shelf (Best Collection)
+   ========================================================= */
+.record-shelf-ledge {
+  height: 11px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.09) 35%,
+    rgba(10, 12, 22, 0.42) 100%
+  );
+  border-top: 1px solid rgba(255, 255, 255, 0.28);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+  box-shadow:
+    0 10px 18px -6px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+}
+
+.record-shelf-ledge-gold {
+  height: 12px;
+  background: linear-gradient(
+    180deg,
+    rgba(253, 230, 138, 0.42) 0%,
+    rgba(217, 119, 6, 0.24) 42%,
+    rgba(24, 16, 8, 0.48) 100%
+  );
+  border-top: 1px solid rgba(254, 240, 138, 0.55);
+  border-bottom: 1px solid rgba(120, 53, 15, 0.45);
+  box-shadow:
+    0 12px 22px -6px rgba(0, 0, 0, 0.6),
+    0 4px 16px -4px rgba(251, 191, 36, 0.22),
+    inset 0 1px 0 0 rgba(254, 249, 195, 0.55);
+}
+
+.record-gold-frame {
+  background: linear-gradient(
+    135deg,
+    rgba(254, 243, 199, 0.96) 0%,
+    rgba(251, 191, 36, 0.92) 34%,
+    rgba(245, 158, 11, 0.72) 66%,
+    rgba(254, 240, 138, 0.95) 100%
+  );
+  box-shadow:
+    0 16px 32px -12px rgba(0, 0, 0, 0.72),
+    0 0 22px -6px rgba(251, 191, 36, 0.42),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.75);
+}
+
+.vinyl-disc {
+  background:
+    radial-gradient(circle at center, rgba(255, 255, 255, 0.14) 0 10%, transparent 10.5%),
+    repeating-radial-gradient(
+      circle at center,
+      rgba(20, 20, 26, 0.96) 0px,
+      rgba(20, 20, 26, 0.96) 2px,
+      rgba(48, 48, 60, 0.88) 2.5px,
+      rgba(16, 16, 22, 0.96) 4px
+    );
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 8px 18px -6px rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme-mode="light"] .record-shelf-ledge {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(226, 215, 205, 0.72) 48%,
+    rgba(180, 162, 148, 0.56) 100%
+  );
+  border-top: 1px solid rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid rgba(120, 100, 85, 0.25);
+  box-shadow:
+    0 8px 16px -6px rgba(60, 42, 30, 0.22),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+}
+
+html[data-theme-mode="light"] .record-shelf-ledge-gold {
+  background: linear-gradient(
+    180deg,
+    rgba(254, 243, 199, 0.95) 0%,
+    rgba(251, 191, 36, 0.52) 48%,
+    rgba(217, 119, 6, 0.42) 100%
+  );
+  border-top: 1px solid rgba(255, 251, 235, 0.98);
+  border-bottom: 1px solid rgba(180, 83, 9, 0.32);
+  box-shadow:
+    0 10px 18px -6px rgba(146, 64, 14, 0.24),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+}
+
+html[data-theme-mode="light"] .record-gold-frame {
+  box-shadow:
+    0 14px 28px -10px rgba(146, 64, 14, 0.28),
+    0 0 18px -4px rgba(245, 158, 11, 0.35),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+}
