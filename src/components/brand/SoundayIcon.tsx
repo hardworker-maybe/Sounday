@@ -73,17 +73,17 @@ export function SoundayIcon({
 
       {/* Subtle Vinyl Aura Rings */}
       <g fill="none" stroke={p.ringColor}>
-        <circle cx="512" cy="512" r="414" strokeOpacity={0.18} strokeWidth={14} />
-        <circle cx="512" cy="512" r="354" strokeOpacity={0.12} strokeWidth={8} />
+        <circle cx="512" cy="512" r="414" strokeOpacity={p.ringOpacity} strokeWidth={14} />
+        <circle cx="512" cy="512" r="354" strokeOpacity={p.ringOpacity * 0.7} strokeWidth={8} />
         <path
           d="M 218 282 A 376 376 0 0 1 482 138"
-          strokeOpacity={0.36}
+          strokeOpacity={p.arcOpacity}
           strokeWidth={14}
           strokeLinecap="round"
         />
         <path
           d="M 806 742 A 376 376 0 0 1 542 886"
-          strokeOpacity={0.26}
+          strokeOpacity={p.arcOpacity * 0.72}
           strokeWidth={14}
           strokeLinecap="round"
         />
