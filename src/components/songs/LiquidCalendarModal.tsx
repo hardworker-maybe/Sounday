@@ -15,6 +15,7 @@ interface LiquidCalendarModalProps {
   selectedDate: string; // YYYY-MM-DD
   todayIso: string;
   songCountByDate: Map<string, number>;
+  onlyRecordedDates?: boolean;
   onSelectDate: (isoDate: string) => void;
   onClose: () => void;
 }
@@ -30,6 +31,7 @@ export function LiquidCalendarModal({
   selectedDate,
   todayIso,
   songCountByDate,
+  onlyRecordedDates = false,
   onSelectDate,
   onClose,
 }: LiquidCalendarModalProps) {
@@ -122,9 +124,12 @@ export function LiquidCalendarModal({
     onClose();
   };
 
+  const canJumpToday =
+    !onlyRecordedDates || (songCountByDate.get(todayIso) ?? 0) > 0;
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55 backdrop-blur-md sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -166,13 +171,15 @@ export function LiquidCalendarModal({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleJumpToday}
-              className="liquid-pill rounded-full px-3 py-1.5 text-xs font-semibold text-rose-200 transition active:scale-95 cursor-pointer"
-            >
-              {t("calendar.today")}
-            </button>
+            {canJumpToday && (
+              <button
+                type="button"
+                onClick={handleJumpToday}
+                className="liquid-pill rounded-full px-3 py-1.5 text-xs font-semibold text-rose-200 transition active:scale-95 cursor-pointer"
+              >
+                {t("calendar.today")}
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -213,27 +220,32 @@ export function LiquidCalendarModal({
             const count = songCountByDate.get(iso) ?? 0;
             const isSelected = iso === selectedDate;
             const isToday = iso === todayIso;
+            const isDisabled = onlyRecordedDates && count === 0;
             const dotCount = count >= 5 ? 3 : count >= 3 ? 2 : count >= 1 ? 1 : 0;
 
             return (
               <button
                 key={iso}
                 type="button"
+                disabled={isDisabled}
                 onClick={() => {
+                  if (isDisabled) return;
                   onSelectDate(iso);
                   onClose();
                 }}
                 aria-label={`${formatDateWithWeekday(iso, locale)}${
                   count > 0 ? ` (${t("common.songsUnit", { count })})` : ""
                 }`}
-                className={`relative flex aspect-square flex-col items-center justify-center rounded-2xl text-sm font-semibold tabular-nums transition active:scale-90 cursor-pointer ${
-                  isSelected
-                    ? "liquid-pill-active"
-                    : count > 0
-                      ? "border border-white/18 bg-white/[0.11] text-white hover:bg-white/[0.2]"
-                      : isToday
-                        ? "border border-rose-400/60 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20"
-                        : "text-white/60 hover:bg-white/[0.08] hover:text-white"
+                className={`relative flex aspect-square flex-col items-center justify-center rounded-2xl text-sm font-semibold tabular-nums transition ${
+                  isDisabled
+                    ? "cursor-not-allowed text-white/30"
+                    : isSelected
+                      ? "liquid-pill-active active:scale-90 cursor-pointer"
+                      : count > 0
+                        ? "border border-white/18 bg-white/[0.11] text-white hover:bg-white/[0.2] active:scale-90 cursor-pointer"
+                        : isToday
+                          ? "border border-rose-400/60 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20 active:scale-90 cursor-pointer"
+                          : "text-white/60 hover:bg-white/[0.08] hover:text-white active:scale-90 cursor-pointer"
                 }`}
               >
                 <span className="leading-none">{day}</span>

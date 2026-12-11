@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { buildSoundayFaviconDataUrl } from "@/lib/soundayIcon";
 import {
   ConcreteFontId,
   DEFAULT_FONT_PREFERENCE,
@@ -47,6 +48,23 @@ function applyDocumentTheme(themeId: ThemeId, fontPreference: FontPreference) {
   if (metaTheme) {
     metaTheme.setAttribute("content", def.themeColor);
   }
+
+  // Update browser tab favicon to match the active theme
+  const faviconHref = buildSoundayFaviconDataUrl(themeId);
+  let faviconLink = document.querySelector<HTMLLinkElement>(
+    "link#sounday-dynamic-favicon"
+  );
+  if (!faviconLink) {
+    document
+      .querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]')
+      .forEach((el) => el.remove());
+    faviconLink = document.createElement("link");
+    faviconLink.id = "sounday-dynamic-favicon";
+    faviconLink.rel = "icon";
+    faviconLink.type = "image/svg+xml";
+    document.head.appendChild(faviconLink);
+  }
+  faviconLink.href = faviconHref;
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {

@@ -12,6 +12,7 @@ import {
   CloudUpload,
   Disc3,
   Hash,
+  Home,
   LayoutGrid,
   Library,
   List,
@@ -36,6 +37,7 @@ import type {
   ViewMode,
 } from "@/types/song";
 import { DEMO_PROFILE } from "@/data/seedSongs";
+import { SoundayIcon } from "@/components/brand/SoundayIcon";
 import {
   bulkCreateSongsAction,
   createSongAction,
@@ -877,10 +879,8 @@ export function SongList({
       <aside className="liquid-glass-strong fixed top-4 bottom-4 left-4 z-30 hidden w-[236px] flex-col justify-between rounded-[28px] p-4 lg:flex">
         <div className="flex min-h-0 flex-1 flex-col">
           {/* Brand */}
-          <Link href="/" className="mb-6 flex items-center gap-2.5 px-1">
-            <span className="liquid-cta flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white">
-              <Disc3 className="h-4.5 w-4.5" />
-            </span>
+          <Link href="/" className={`${readOnly ? "mb-3" : "mb-6"} flex items-center gap-2.5 px-1`}>
+            <SoundayIcon className="h-9 w-9" />
             <div className="min-w-0">
               <h1 className="truncate text-sm font-bold tracking-tight text-white">
                 {readOnly
@@ -888,14 +888,26 @@ export function SongList({
                   : "Sounday"}
               </h1>
               <div className="text-[10px] font-medium text-white/50">
-                {mode === "supabase"
-                  ? isAnonymous
-                    ? t("nav.guestAccount")
-                    : t("nav.cloudSync")
-                  : t("nav.localStudio")}
+                {readOnly
+                  ? `@${activeProfile.username}`
+                  : mode === "supabase"
+                    ? isAnonymous
+                      ? t("nav.guestAccount")
+                      : t("nav.cloudSync")
+                    : t("nav.localStudio")}
               </div>
             </div>
           </Link>
+
+          {readOnly && (
+            <Link
+              href="/"
+              className="liquid-pill mb-5 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold text-white transition active:scale-95"
+            >
+              <Home className="h-3.5 w-3.5 shrink-0" />
+              {t("share.backToSounday")}
+            </Link>
+          )}
 
           {/* Primary Navigation */}
           <nav aria-label={t("nav.mainAria")} className="space-y-1">
@@ -1045,16 +1057,28 @@ export function SongList({
          ================================================================ */}
       <div className="sticky top-[calc(env(safe-area-inset-top)+0.625rem)] z-30 mx-auto max-w-6xl px-3 lg:hidden">
         <header className="liquid-glass-strong flex items-center justify-between gap-2 rounded-full px-3 py-2">
-          <Link href="/" className="flex min-w-0 items-center gap-2">
-            <span className="liquid-cta flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white">
-              <Disc3 className="h-4 w-4" />
-            </span>
-            <h1 className="whitespace-nowrap text-sm font-bold tracking-tight text-white">
-              {readOnly
-                ? activeProfile.display_name || activeProfile.username
-                : "Sounday"}
-            </h1>
-          </Link>
+          {readOnly ? (
+            <div className="flex min-w-0 items-center gap-2">
+              <Link
+                href="/"
+                className="liquid-pill inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white transition active:scale-95"
+                aria-label={t("share.backToSounday")}
+                title={t("share.backToSounday")}
+              >
+                <Home className="h-4 w-4" />
+              </Link>
+              <h1 className="truncate text-sm font-bold tracking-tight text-white">
+                {activeProfile.display_name || activeProfile.username}
+              </h1>
+            </div>
+          ) : (
+            <Link href="/" className="flex min-w-0 items-center gap-2">
+              <SoundayIcon className="h-8 w-8" />
+              <h1 className="whitespace-nowrap text-sm font-bold tracking-tight text-white">
+                Sounday
+              </h1>
+            </Link>
+          )}
 
           <div className="flex shrink-0 items-center gap-1.5">
             <button
@@ -1301,9 +1325,9 @@ export function SongList({
                         <button
                           type="button"
                           onClick={openRecordModal}
-                          className="liquid-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white cursor-pointer"
+                          className="liquid-cta inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold text-white cursor-pointer"
                         >
-                          <Plus className="h-3.5 w-3.5" />
+                          <Plus className="h-3.5 w-3.5 shrink-0" />
                           {activeSpotlightDate === todayIso
                             ? t("songs.recordFirstToday")
                             : t("songs.recordOnThisDay")}
@@ -1313,11 +1337,11 @@ export function SongList({
                         <button
                           type="button"
                           onClick={() => setSpotlightDate(prevRecordedDate)}
-                          className="liquid-pill inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-xs font-semibold text-white/85 transition active:scale-95 cursor-pointer"
+                          className="liquid-pill inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold text-white/85 tabular-nums transition active:scale-95 cursor-pointer"
                         >
-                          <ChevronLeft className="h-3.5 w-3.5" />
+                          <ChevronLeft className="h-3.5 w-3.5 shrink-0" />
                           {t("songs.viewPreviousRecord", {
-                            date: formatDayHeading(prevRecordedDate),
+                            date: prevRecordedDate.replace(/-/g, "/"),
                           })}
                         </button>
                       )}

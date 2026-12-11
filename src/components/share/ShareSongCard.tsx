@@ -6,17 +6,16 @@ import {
   ArrowLeft,
   Calendar,
   Disc3,
-  ExternalLink,
   Music2,
   Sparkles,
   Star,
 } from "lucide-react";
 import type { SongLog } from "@/types/song";
 import { AudioPreviewPlayer } from "@/components/songs/AudioPreviewPlayer";
+import { ExternalMusicLinks } from "@/components/songs/ExternalMusicLinks";
 import { ShareButton } from "@/components/share/ShareButton";
 import { ShareCardModal } from "@/components/share/ShareCardModal";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { getItunesCountryForLocale } from "@/lib/i18n/config";
 import type { ShareCardPayload } from "@/lib/shareCardCanvas";
 
 const LOCAL_STORAGE_KEY = "music-log-app:songs:v1";
@@ -69,16 +68,6 @@ export function ShareSongCard({ songId, initialSong }: ShareSongCardProps) {
     );
   }
 
-  const queryTerm = encodeURIComponent(
-    song.artist ? `${song.title} ${song.artist}` : song.title
-  );
-  const appleMusicCountry = getItunesCountryForLocale(locale).toLowerCase();
-  const appleMusicUrl =
-    song.external_url ||
-    `https://music.apple.com/${appleMusicCountry}/search?term=${queryTerm}`;
-  const youtubeUrl = `https://www.youtube.com/results?search_query=${queryTerm}`;
-  const spotifyUrl = `https://open.spotify.com/search/${queryTerm}`;
-
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-12">
       {/* Ambient background glow */}
@@ -98,12 +87,12 @@ export function ShareSongCard({ songId, initialSong }: ShareSongCardProps) {
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-white"
+            className="liquid-pill inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold text-white transition active:scale-95"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Sounday
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+            {t("share.backToSounday")}
           </Link>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <button
               type="button"
               onClick={() =>
@@ -115,9 +104,9 @@ export function ShareSongCard({ songId, initialSong }: ShareSongCardProps) {
                   dateLabel: song.listened_date,
                 })
               }
-              className="liquid-cta inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold cursor-pointer sm:flex-none sm:py-2"
+              className="liquid-cta inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs font-semibold cursor-pointer sm:w-auto sm:py-2"
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
               {t("detail.generateShareCard")}
             </button>
             <ShareButton
@@ -127,6 +116,7 @@ export function ShareSongCard({ songId, initialSong }: ShareSongCardProps) {
                 song.artist ? ` - ${song.artist}` : ""
               }`}
               showXShare={true}
+              className="w-full sm:w-auto"
             />
           </div>
         </div>
@@ -234,35 +224,14 @@ export function ShareSongCard({ songId, initialSong }: ShareSongCardProps) {
           )}
 
           {/* External streaming links */}
-          <div className="mt-6 grid grid-cols-3 gap-2 border-t border-white/10 pt-5">
-            <a
-              href={appleMusicUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-2.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20"
-            >
-              Apple Music
-              <ExternalLink className="h-3 w-3" />
-            </a>
-            <a
-              href={youtubeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/20"
-            >
-              YouTube
-              <ExternalLink className="h-3 w-3" />
-            </a>
-            <a
-              href={spotifyUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
-            >
-              Spotify
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          </div>
+          <ExternalMusicLinks
+            title={song.title}
+            artist={song.artist}
+            externalUrl={song.external_url}
+            locale={locale}
+            size="md"
+            className="mt-6 border-t border-white/10 pt-5"
+          />
         </article>
       </div>
 

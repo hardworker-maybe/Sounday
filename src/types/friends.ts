@@ -55,6 +55,22 @@ export interface FriendRecommendationInput {
   message?: string | null;
 }
 
+export type FriendSyncType = "same_day_song" | "song" | "same_day_artist";
+
+export interface FriendSyncEntry {
+  id: string;
+  type: FriendSyncType;
+  friendId: string;
+  title: string;
+  artist: string | null;
+  artwork_url: string | null;
+  preview_url: string | null;
+  external_url: string | null;
+  myDate: string;
+  friendDate: string;
+  friendSong: FriendSongLog;
+}
+
 export interface FriendTasteMatch {
   friendId: string;
   score: number; // 0 - 100
@@ -62,6 +78,8 @@ export interface FriendTasteMatch {
   sharedTitles: string[];
   sharedTags: string[];
   totalSongs: number;
+  sameDayCount: number;
+  syncHistory: FriendSyncEntry[];
 }
 
 export interface FriendsOverviewData {

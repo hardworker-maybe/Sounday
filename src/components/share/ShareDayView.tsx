@@ -57,13 +57,13 @@ export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
         <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-white"
+            className="liquid-pill inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold text-white transition active:scale-95"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
             {t("share.backToSounday")}
           </Link>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             {songs.length > 0 && (
               <button
                 type="button"
@@ -75,9 +75,9 @@ export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
                     dateLabel: date,
                   })
                 }
-                className="liquid-cta inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold cursor-pointer sm:flex-none sm:py-2"
+                className="liquid-cta inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-xs font-semibold cursor-pointer sm:w-auto sm:py-2"
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
                 {t("share.createShareCard")}
               </button>
             )}
@@ -89,6 +89,7 @@ export function ShareDayView({ date, initialSongs }: ShareDayViewProps) {
                 count: songs.length,
               })}
               showXShare={true}
+              className="w-full sm:w-auto"
             />
           </div>
         </div>

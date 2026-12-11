@@ -1,12 +1,12 @@
-import type { Profile, SongLog } from "@/types/song";
+import type { Profile } from "@/types/song";
 import {
   REACTION_OPTIONS,
   type FriendSongLog,
-  type FriendTasteMatch,
   type FriendsOverviewData,
   type ReactionEmoji,
   type SongReactionSummary,
 } from "@/types/friends";
+export { computeFriendSyncMatches as computeFriendTasteMatches } from "@/lib/friendSync";
 
 function offsetDateIso(daysAgo: number): string {
   const d = new Date();
@@ -176,6 +176,25 @@ export function buildDemoFriendsData(currentProfile: Profile): FriendsOverviewDa
       author: haruka,
       reactions: makeReactions({ "🎧": { count: 1 } }),
     },
+    {
+      id: "demo-fs-5",
+      user_id: haruka.id,
+      listened_date: today,
+      title: "ソラニン",
+      artist: "ASIAN KUNG-FU GENERATION",
+      artwork_url: null,
+      preview_url: null,
+      external_url: null,
+      rating: 5,
+      tags: ["ロック", "エモい"],
+      memo: "久しぶりに聴いたらイントロから胸がぎゅっとなった。",
+      bpm: 138,
+      musical_key: "E",
+      is_public: true,
+      created_at: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+      author: haruka,
+      reactions: makeReactions({ "🎧": { count: 1 } }),
+    },
   ];
 
   return {
@@ -255,85 +274,4 @@ export function buildDemoFriendsData(currentProfile: Profile): FriendsOverviewDa
     ],
     sentRecommendations: [],
   };
-}
-
-/**
- * Compute music taste match (0-100%) between current user's songs and each friend's songs
- */
-export function computeFriendTasteMatches(
-  mySongs: SongLog[],
-  friendSongs: FriendSongLog[],
-  friendIds: string[]
-): Map<string, FriendTasteMatch> {
-  const myArtists = new Set(
-    mySongs
-      .map((s) => s.artist?.trim().toLowerCase())
-      .filter((v): v is string => Boolean(v))
-  );
-  const myTitles = new Set(
-    mySongs.map((s) => s.title.trim().toLowerCase()).filter(Boolean)
-  );
-  const myTags = new Set(
-    mySongs.flatMap((s) => s.tags.map((t) => t.trim().toLowerCase()))
-  );
-
-  const result = new Map<string, FriendTasteMatch>();
-
-  for (const friendId of friendIds) {
-    const fSongs = friendSongs.filter((s) => s.user_id === friendId);
-    const sharedArtistDisplay = new Map<string, string>();
-    const sharedTitleDisplay = new Map<string, string>();
-    const sharedTagDisplay = new Map<string, string>();
-
-    const fArtists = new Set<string>();
-    const fTags = new Set<string>();
-
-    for (const s of fSongs) {
-      if (s.artist) {
-        const key = s.artist.trim().toLowerCase();
-        fArtists.add(key);
-        if (myArtists.has(key)) {
-          sharedArtistDisplay.set(key, s.artist.trim());
-        }
-      }
-      const titleKey = s.title.trim().toLowerCase();
-      if (myTitles.has(titleKey)) {
-        sharedTitleDisplay.set(titleKey, s.title.trim());
-      }
-      for (const tag of s.tags) {
-        const tKey = tag.trim().toLowerCase();
-        fTags.add(tKey);
-        if (myTags.has(tKey)) {
-          sharedTagDisplay.set(tKey, tag.trim());
-        }
-      }
-    }
-
-    const artistUnion = new Set([...myArtists, ...fArtists]).size;
-    const tagUnion = new Set([...myTags, ...fTags]).size;
-
-    const artistRatio =
-      artistUnion > 0 ? sharedArtistDisplay.size / Math.min(myArtists.size || 1, fArtists.size || 1) : 0;
-    const tagRatio =
-      tagUnion > 0 ? sharedTagDisplay.size / Math.min(myTags.size || 1, fTags.size || 1) : 0;
-    const titleBonus = Math.min(sharedTitleDisplay.size * 12, 24);
-
-    let score = 0;
-    if (fSongs.length > 0 && mySongs.length > 0) {
-      score = Math.round(
-        Math.min(99, 25 + artistRatio * 40 + tagRatio * 28 + titleBonus)
-      );
-    }
-
-    result.set(friendId, {
-      friendId,
-      score,
-      sharedArtists: Array.from(sharedArtistDisplay.values()).slice(0, 3),
-      sharedTitles: Array.from(sharedTitleDisplay.values()).slice(0, 3),
-      sharedTags: Array.from(sharedTagDisplay.values()).slice(0, 4),
-      totalSongs: fSongs.length,
-    });
-  }
-
-  return result;
 }

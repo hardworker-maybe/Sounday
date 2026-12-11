@@ -3,22 +3,23 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ChevronDown,
   Disc3,
   ExternalLink,
-  HeartHandshake,
   Pause,
   Play,
   Plus,
   Send,
+  Share2,
   Sparkles,
   UserMinus,
   X,
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { getItunesCountryForLocale } from "@/lib/i18n/config";
 import type { FavoriteSong, Profile, SongLog } from "@/types/song";
 import type { FriendSongLog, FriendTasteMatch } from "@/types/friends";
 import { ProfileAvatar } from "@/components/songs/AccountMenuModal";
+import { ExternalMusicLinks } from "@/components/songs/ExternalMusicLinks";
 
 interface FriendProfileModalProps {
   isOpen: boolean;
@@ -39,7 +40,14 @@ interface FriendProfileModalProps {
     external_url: string | null;
   }) => void;
   onOpenRecommend: (friendId: string) => void;
+  onOpenSyncCard: () => void;
   onRemoveFriend: (friendshipId: string, name: string) => void;
+}
+
+function formatShortSlashDate(iso: string): string {
+  const parts = iso.split("-");
+  if (parts.length !== 3) return iso;
+  return `${Number(parts[1])}/${Number(parts[2])}`;
 }
 
 function favoriteToPlayableSong(
@@ -78,21 +86,19 @@ export function FriendProfileModal({
   onPlaySong,
   onAddToLog,
   onOpenRecommend,
+  onOpenSyncCard,
   onRemoveFriend,
 }: FriendProfileModalProps) {
   const { locale, t } = useI18n();
   const [confirmingRemove, setConfirmingRemove] = useState(false);
-
-  const affinityLabel = (s: number): string => {
-    if (s >= 75) return t("friends.compatGreat");
-    if (s >= 45) return t("friends.compatGood");
-    if (s > 0) return t("friends.compatFresh");
-    return t("friends.compatUnknown");
-  };
+  const [showAllSync, setShowAllSync] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
-    queueMicrotask(() => setConfirmingRemove(false));
+    queueMicrotask(() => {
+      setConfirmingRemove(false);
+      setShowAllSync(false);
+    });
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -116,27 +122,9 @@ export function FriendProfileModal({
 
   const score = tasteMatch?.score ?? 0;
   const sharedArtists = tasteMatch?.sharedArtists ?? [];
-  const sharedTitles = tasteMatch?.sharedTitles ?? [];
   const sharedTags = tasteMatch?.sharedTags ?? [];
-
-  const queryTerm = featuredSong
-    ? encodeURIComponent(
-        featuredSong.artist
-          ? `${featuredSong.title} ${featuredSong.artist}`
-          : featuredSong.title
-      )
-    : "";
-  const appleMusicCountry = getItunesCountryForLocale(locale).toLowerCase();
-  const appleMusicUrl = featuredSong
-    ? featuredSong.external_url ||
-      `https://music.apple.com/${appleMusicCountry}/search?term=${queryTerm}`
-    : "";
-  const youtubeUrl = featuredSong
-    ? `https://www.youtube.com/results?search_query=${queryTerm}`
-    : "";
-  const spotifyUrl = featuredSong
-    ? `https://open.spotify.com/search/${queryTerm}`
-    : "";
+  const syncHistory = tasteMatch?.syncHistory ?? [];
+  const visibleSyncHistory = showAllSync ? syncHistory : syncHistory.slice(0, 3);
 
   return (
     <div
@@ -173,16 +161,31 @@ export function FriendProfileModal({
 
         {/* Body */}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          {/* Taste Match / Affinity */}
+          {/* Sync Rate */}
           <section className="rounded-2xl bg-white/[0.07] p-3.5 ring-1 ring-white/10">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-200">
-                <HeartHandshake className="h-4 w-4" />
-                {t("friends.compatLabel")}
+                <Sparkles className="h-3.5 w-3.5" />
+                {t("friends.syncLabel")}
               </span>
-              <span className="text-base font-extrabold text-white tabular-nums">
-                {score > 0 ? `${score}%` : "—"}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-base font-extrabold text-white tabular-nums">
+                  {score > 0 ? `${score}%` : "—"}
+                </span>
+                {score > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenSyncCard();
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2.5 py-1 text-[10px] font-bold text-white/90 transition hover:bg-white/22 cursor-pointer"
+                  >
+                    <Share2 className="h-3 w-3" />
+                    {t("friends.syncShareButton")}
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/30">
@@ -192,22 +195,8 @@ export function FriendProfileModal({
               />
             </div>
 
-            <p className="mt-2 text-[11px] text-white/65">
-              {affinityLabel(score)}
-            </p>
-
-            {(sharedArtists.length > 0 ||
-              sharedTitles.length > 0 ||
-              sharedTags.length > 0) && (
+            {(sharedArtists.length > 0 || sharedTags.length > 0) && (
               <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {sharedTitles.map((t) => (
-                  <span
-                    key={`title-${t}`}
-                    className="rounded-full bg-rose-500/20 px-2.5 py-0.5 text-[10px] font-semibold text-rose-100 ring-1 ring-rose-400/35"
-                  >
-                    ★ {t}
-                  </span>
-                ))}
                 {sharedArtists.map((a) => (
                   <span
                     key={`artist-${a}`}
@@ -227,6 +216,104 @@ export function FriendProfileModal({
               </div>
             )}
           </section>
+
+          {/* Sync History */}
+          {syncHistory.length > 0 && (
+            <section className="rounded-2xl bg-white/[0.07] p-3.5 ring-1 ring-white/10">
+              <div className="mb-2.5 flex items-center justify-between text-xs font-bold text-white/80">
+                <span>{t("friends.syncHistoryHeading")}</span>
+                <span className="text-[11px] font-semibold text-white/45 tabular-nums">
+                  {syncHistory.length}
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                {visibleSyncHistory.map((entry) => {
+                  const isPlayingEntry =
+                    playingSongId === entry.friendSong.id && isAudioPlaying;
+                  const isSameDay =
+                    entry.type === "same_day_song" ||
+                    entry.type === "same_day_artist";
+                  return (
+                    <div
+                      key={entry.id}
+                      className="flex items-center gap-2.5 rounded-xl bg-white/[0.05] p-2"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onPlaySong(entry.friendSong)}
+                        aria-label={
+                          isPlayingEntry ? t("common.pause") : t("common.preview")
+                        }
+                        className="group relative h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-white/10 ring-1 ring-white/10 cursor-pointer"
+                      >
+                        {entry.artwork_url ? (
+                          <img
+                            src={entry.artwork_url}
+                            alt={entry.title}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-500/35 to-indigo-500/35">
+                            <Disc3 className="h-4 w-4 text-white/75" />
+                          </div>
+                        )}
+                        <span
+                          className={`absolute inset-0 flex items-center justify-center bg-black/40 transition ${
+                            isPlayingEntry
+                              ? "opacity-100"
+                              : "opacity-0 group-hover:opacity-100"
+                          }`}
+                        >
+                          {isPlayingEntry ? (
+                            <Pause className="h-3.5 w-3.5 fill-white text-white" />
+                          ) : (
+                            <Play className="h-3.5 w-3.5 translate-x-0.5 fill-white text-white" />
+                          )}
+                        </span>
+                      </button>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold text-white">
+                          {entry.title}
+                        </div>
+                        <div className="truncate text-[10px] text-white/55">
+                          {entry.artist || "—"}
+                        </div>
+                      </div>
+
+                      {isSameDay ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-200 tabular-nums ring-1 ring-rose-400/30">
+                          <Sparkles className="h-2.5 w-2.5" />
+                          {formatShortSlashDate(entry.friendDate)}
+                        </span>
+                      ) : (
+                        <span className="shrink-0 text-[10px] font-semibold text-white/55 tabular-nums">
+                          {formatShortSlashDate(entry.myDate)} ⇄{" "}
+                          {formatShortSlashDate(entry.friendDate)}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {syncHistory.length > 3 && !showAllSync && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllSync(true)}
+                  className="mt-2 flex w-full items-center justify-center gap-1 rounded-full py-1 text-[11px] font-semibold text-white/60 transition hover:bg-white/[0.06] hover:text-white cursor-pointer"
+                >
+                  <span>
+                    {t("friends.syncShowMore", {
+                      count: syncHistory.length - 3,
+                    })}
+                  </span>
+                  <ChevronDown className="h-3 w-3" />
+                </button>
+              )}
+            </section>
+          )}
 
           {/* Favorite Song or Latest Listened Song */}
           <section className="rounded-2xl bg-white/[0.07] p-3.5 ring-1 ring-white/10">
@@ -293,35 +380,14 @@ export function FriendProfileModal({
                   </button>
                 </div>
 
-                <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-                  <a
-                    href={appleMusicUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1 rounded-xl border border-rose-500/25 bg-rose-500/10 px-2 py-1.5 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/20"
-                  >
-                    Apple Music
-                    <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                  </a>
-                  <a
-                    href={youtubeUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1 rounded-xl border border-red-500/25 bg-red-500/10 px-2 py-1.5 text-[11px] font-semibold text-red-200 transition hover:bg-red-500/20"
-                  >
-                    YouTube
-                    <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                  </a>
-                  <a
-                    href={spotifyUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-2 py-1.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
-                  >
-                    Spotify
-                    <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                  </a>
-                </div>
+                <ExternalMusicLinks
+                  title={featuredSong.title}
+                  artist={featuredSong.artist}
+                  externalUrl={featuredSong.external_url}
+                  locale={locale}
+                  size="sm"
+                  className="mt-2.5"
+                />
               </>
             ) : (
               <p className="py-3 text-center text-xs text-white/50">

@@ -12,7 +12,6 @@ import {
   Disc3,
   Gift,
   Headphones,
-  HeartHandshake,
   Loader2,
   Pause,
   Play,
@@ -47,9 +46,13 @@ import {
 } from "@/lib/actions/friends";
 import {
   buildDemoFriendsData,
-  computeFriendTasteMatches,
   DEMO_SEARCHABLE_USERS,
 } from "@/data/demoFriends";
+import {
+  computeFriendSyncMatches,
+  findFeedSongSync,
+  groupFeedSongsByTrack,
+} from "@/lib/friendSync";
 import { ProfileAvatar } from "@/components/songs/AccountMenuModal";
 import { LiquidCalendarModal } from "@/components/songs/LiquidCalendarModal";
 import { RecommendSongModal } from "./RecommendSongModal";
@@ -58,6 +61,7 @@ import {
   recToPlayableSong,
 } from "./ReceivedRecommendationsModal";
 import { FriendProfileModal } from "./FriendProfileModal";
+import { SyncShareCardModal } from "./SyncShareCardModal";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { formatDateWithWeekday, formatShortMonthDay } from "@/lib/i18n/format";
 
@@ -83,6 +87,12 @@ function formatJapaneseDate(isoDate: string): string {
   const date = new Date(y, m - 1, d);
   const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
   return `${m}/${d}(${weekdays[date.getDay()]})`;
+}
+
+function formatShortSlashDate(isoDate: string): string {
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) return isoDate;
+  return `${Number(parts[1])}/${Number(parts[2])}`;
 }
 
 function toLocalDateIso(isoTimestamp: string): string {
@@ -124,6 +134,7 @@ export function FriendsView({
   const [profileModalFriendshipId, setProfileModalFriendshipId] = useState<
     string | null
   >(null);
+  const [syncCardFriendId, setSyncCardFriendId] = useState<string | null>(null);
 
   const [data, setData] = useState<FriendsOverviewData>(() =>
     mode === "local"
@@ -190,10 +201,12 @@ export function FriendsView({
     () => data.receivedRecommendations.filter((r) => !r.is_read).length,
     [data.receivedRecommendations]
   );
-  const hasSentRecommendationToday = useMemo(
+  const sentTodayRecipientIds = useMemo(
     () =>
-      data.sentRecommendations.some(
-        (r) => toLocalDateIso(r.created_at) === todayIso
+      new Set(
+        data.sentRecommendations
+          .filter((r) => toLocalDateIso(r.created_at) === todayIso)
+          .map((r) => r.recipient_id)
       ),
     [data.sentRecommendations, todayIso]
   );
@@ -306,7 +319,7 @@ export function FriendsView({
   }, [mode]);
 
   const tasteMatches = useMemo(() => {
-    return computeFriendTasteMatches(
+    return computeFriendSyncMatches(
       mySongs,
       data.friendSongs,
       data.friends.map((f) => f.friend.id)
@@ -344,6 +357,11 @@ export function FriendsView({
   const filteredFeedSongs = useMemo(
     () => data.friendSongs.filter((song) => song.listened_date === selectedDate),
     [data.friendSongs, selectedDate]
+  );
+
+  const groupedFeedSongs = useMemo(
+    () => groupFeedSongsByTrack(filteredFeedSongs),
+    [filteredFeedSongs]
   );
 
   const friendTopPicks = useMemo(
@@ -581,7 +599,7 @@ export function FriendsView({
   };
 
   const handleSendRecommendation = async (input: FriendRecommendationInput) => {
-    if (hasSentRecommendationToday) {
+    if (sentTodayRecipientIds.has(input.recipient_id)) {
       throw new Error(t("friends.toastDailyLimit"));
     }
 
@@ -766,7 +784,7 @@ export function FriendsView({
               SUB-TAB 1: FEED
              ============================================================== */}
           {subTab === "feed" && (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {/* < Date Pill > Navigator */}
               <div className="flex w-full items-center justify-between gap-1.5 sm:w-auto sm:justify-start sm:gap-2">
                 <button
@@ -852,13 +870,29 @@ export function FriendsView({
                   )}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {filteredFeedSongs.map((song) => {
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+                  {groupedFeedSongs.map((group) => {
+                    const song = group.primary;
                     const isPlaying =
                       playingSongId === song.id && isAudioPlaying;
                     const isResolving = resolvingPreviewId === song.id;
                     const authorName =
                       song.author.display_name || song.author.username;
+                    const syncInfo = findFeedSongSync(song, mySongs);
+                    const isTrackSyncedWithMe =
+                      syncInfo?.type === "same_day_song" ||
+                      syncInfo?.type === "song";
+                    const isSameDayTrackSync =
+                      syncInfo?.type === "same_day_song";
+                    const isSameDayArtistSync =
+                      syncInfo?.type === "same_day_artist";
+                    const displayProfiles = isTrackSyncedWithMe
+                      ? [currentProfile, ...group.authors]
+                      : group.authors;
+                    const displayNames = displayProfiles
+                      .map((p) => p.display_name || p.username)
+                      .join(" & ");
+                    const isMultiAuthor = displayProfiles.length > 1;
                     const listenedReaction = song.reactions.find(
                       (r) => r.emoji === "🎧"
                     );
@@ -869,33 +903,16 @@ export function FriendsView({
                     return (
                       <article
                         key={song.id}
-                        className="liquid-glass flex flex-col gap-3 rounded-[24px] p-3.5 transition hover:bg-white/[0.11]"
+                        className={`liquid-glass flex flex-col gap-2 rounded-[20px] p-2.5 transition hover:bg-white/[0.11] ${
+                          isSameDayTrackSync
+                            ? "ring-1 ring-rose-400/45"
+                            : isTrackSyncedWithMe
+                              ? "ring-1 ring-white/20"
+                              : ""
+                        }`}
                       >
-                        {/* Author + Date + Rating */}
-                        <div className="flex items-center justify-between gap-2">
-                          <Link
-                            href={`/u/${song.author.username}`}
-                            className="group flex min-w-0 items-center gap-2"
-                          >
-                            <ProfileAvatar
-                              profile={song.author}
-                              className="h-6 w-6 text-[10px]"
-                            />
-                            <span className="truncate text-xs font-bold text-white group-hover:text-rose-200">
-                              {authorName}
-                            </span>
-                          </Link>
-
-                          {song.rating && (
-                            <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-200">
-                              <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
-                              {song.rating}
-                            </span>
-                          )}
-                        </div>
-
                         {/* Track row */}
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2.5">
                           <button
                             type="button"
                             onClick={() =>
@@ -904,7 +921,7 @@ export function FriendsView({
                             aria-label={
                               isPlaying ? t("common.pause") : t("common.preview")
                             }
-                            className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/15 cursor-pointer"
+                            className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-white/10 ring-1 ring-white/15 cursor-pointer"
                           >
                             {song.artwork_url ? (
                               <img
@@ -914,7 +931,7 @@ export function FriendsView({
                               />
                             ) : (
                               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-500/35 to-violet-600/35">
-                                <Disc3 className="h-6 w-6 text-white/75" />
+                                <Disc3 className="h-5 w-5 text-white/75" />
                               </div>
                             )}
                             <span
@@ -926,58 +943,124 @@ export function FriendsView({
                               }`}
                             >
                               {isResolving ? (
-                                <Loader2 className="h-4 w-4 animate-spin text-white" />
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
                               ) : isPlaying ? (
-                                <Pause className="h-4 w-4 fill-white text-white" />
+                                <Pause className="h-3.5 w-3.5 fill-white text-white" />
                               ) : (
-                                <Play className="h-4 w-4 translate-x-0.5 fill-white text-white" />
+                                <Play className="h-3.5 w-3.5 translate-x-0.5 fill-white text-white" />
                               )}
                             </span>
                           </button>
 
                           <div className="min-w-0 flex-1">
-                            <h3 className="truncate text-sm font-bold text-white">
-                              {song.title}
-                            </h3>
-                            <p className="truncate text-xs text-white/60">
-                              {song.artist || "—"}
+                            <div className="flex items-center justify-between gap-1.5">
+                              <h3 className="truncate text-[13px] leading-snug font-bold text-white">
+                                {song.title}
+                              </h3>
+                              {song.rating && (
+                                <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-amber-200 tabular-nums">
+                                  <Star className="h-2.5 w-2.5 fill-amber-300 text-amber-300" />
+                                  {song.rating}
+                                </span>
+                              )}
+                            </div>
+                            <p className="flex items-center gap-1 truncate text-[11px] leading-snug text-white/60">
+                              <span className="truncate">
+                                {song.artist || "—"}
+                              </span>
+                              {isSameDayArtistSync && (
+                                <span
+                                  title={t("friends.syncSameDayArtistTitle")}
+                                  className="inline-flex shrink-0 text-rose-300"
+                                >
+                                  <Sparkles className="h-2.5 w-2.5" />
+                                </span>
+                              )}
                             </p>
                             {song.memo && (
-                              <p className="mt-1 truncate text-[11px] text-white/70">
+                              <p className="mt-0.5 truncate text-[11px] leading-snug text-white/70">
                                 {song.memo}
                               </p>
                             )}
                           </div>
                         </div>
 
-                        {/* Single Reaction + Quick Add */}
-                        <div className="flex items-center justify-between gap-2 pt-0.5">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleReaction(song.id, "🎧")}
-                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition active:scale-95 cursor-pointer ${
-                              listenedByMe
-                                ? "bg-rose-500/30 text-rose-100 ring-1 ring-rose-400/50"
-                                : "bg-white/[0.08] text-white/75 hover:bg-white/15"
-                            }`}
-                          >
-                            <Headphones className="h-3.5 w-3.5" />
-                            <span>{t("friends.reactionListened")}</span>
-                            {listenedCount > 0 && (
-                              <span className="tabular-nums">
-                                {listenedCount}
+                        {/* Compact Footer: Author + Sync + Actions */}
+                        <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <Link
+                              href={`/u/${song.author.username}`}
+                              className="group flex min-w-0 items-center gap-1.5"
+                            >
+                              <div
+                                className={`flex shrink-0 items-center ${
+                                  isMultiAuthor ? "-space-x-1.5" : ""
+                                }`}
+                              >
+                                {displayProfiles.slice(0, 3).map((prof) => (
+                                  <ProfileAvatar
+                                    key={prof.id}
+                                    profile={prof}
+                                    className={`h-5 w-5 text-[9px] ${
+                                      isMultiAuthor
+                                        ? "ring-2 ring-black/40"
+                                        : ""
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                              <span className="truncate text-[11px] font-semibold text-white/80 group-hover:text-rose-200">
+                                {displayNames}
                               </span>
-                            )}
-                          </button>
+                            </Link>
 
-                          <button
-                            type="button"
-                            onClick={() => handleAddToMyLog(song, authorName)}
-                            className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-white/90 transition hover:bg-white/20 active:scale-95 cursor-pointer"
-                          >
-                            <Plus className="h-3 w-3" />
-                            {t("friends.logButton")}
-                          </button>
+                            {isSameDayTrackSync ? (
+                              <span
+                                title={t("friends.syncSameDayTitle")}
+                                className="inline-flex shrink-0 items-center text-rose-300"
+                              >
+                                <Sparkles className="h-3 w-3" />
+                              </span>
+                            ) : syncInfo?.type === "song" ? (
+                              <span
+                                title={t("friends.syncDiffDayTitle", {
+                                  date: formatShortSlashDate(syncInfo.myDate),
+                                })}
+                                className="shrink-0 rounded-full bg-rose-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-rose-200/90 tabular-nums"
+                              >
+                                {formatShortSlashDate(syncInfo.myDate)}
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleReaction(song.id, "🎧")}
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition active:scale-95 cursor-pointer ${
+                                listenedByMe
+                                  ? "bg-rose-500/30 text-rose-100 ring-1 ring-rose-400/50"
+                                  : "bg-white/[0.08] text-white/75 hover:bg-white/15"
+                              }`}
+                            >
+                              <Headphones className="h-3 w-3" />
+                              <span>{t("friends.reactionListened")}</span>
+                              {listenedCount > 0 && (
+                                <span className="tabular-nums">
+                                  {listenedCount}
+                                </span>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleAddToMyLog(song, authorName)}
+                              className="inline-flex items-center gap-0.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold text-white/90 transition hover:bg-white/20 active:scale-95 cursor-pointer"
+                            >
+                              <Plus className="h-3 w-3" />
+                              {t("friends.logButton")}
+                            </button>
+                          </div>
                         </div>
                       </article>
                     );
@@ -1252,7 +1335,7 @@ export function FriendsView({
                               </span>
                               {match && match.score > 0 && (
                                 <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-bold text-rose-200 tabular-nums">
-                                  <HeartHandshake className="h-3 w-3" />
+                                  <Sparkles className="h-3 w-3" />
                                   {match.score}%
                                 </span>
                               )}
@@ -1295,30 +1378,36 @@ export function FriendsView({
                             </button>
                           )}
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (hasSentRecommendationToday) {
-                                onShowToast(t("friends.toastDailyLimit"));
-                                return;
-                              }
-                              setRecTargetFriendId(f.id);
-                              setIsRecModalOpen(true);
-                            }}
-                            title={
-                              hasSentRecommendationToday
-                                ? t("friends.sentTodayLimitTitle")
-                                : t("friends.sendRecTitle")
-                            }
-                            aria-label={t("friends.sendRecAria")}
-                            className={`rounded-full p-2 transition cursor-pointer ${
-                              hasSentRecommendationToday
-                                ? "bg-white/6 text-white/30"
-                                : "bg-white/12 text-white/85 hover:bg-white/22"
-                            }`}
-                          >
-                            <Send className="h-3.5 w-3.5" />
-                          </button>
+                          {(() => {
+                            const sentTodayToFriend =
+                              sentTodayRecipientIds.has(f.id);
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (sentTodayToFriend) {
+                                    onShowToast(t("friends.toastDailyLimit"));
+                                    return;
+                                  }
+                                  setRecTargetFriendId(f.id);
+                                  setIsRecModalOpen(true);
+                                }}
+                                title={
+                                  sentTodayToFriend
+                                    ? t("friends.sentTodayLimitTitle")
+                                    : t("friends.sendRecTitle")
+                                }
+                                aria-label={t("friends.sendRecAria")}
+                                className={`rounded-full p-2 transition cursor-pointer ${
+                                  sentTodayToFriend
+                                    ? "bg-white/6 text-white/30"
+                                    : "bg-white/12 text-white/85 hover:bg-white/22"
+                                }`}
+                              >
+                                <Send className="h-3.5 w-3.5" />
+                              </button>
+                            );
+                          })()}
                         </div>
                       </div>
                     );
@@ -1391,7 +1480,9 @@ export function FriendsView({
             tasteMatch={
               activeFriend ? tasteMatches.get(activeFriend.id) ?? null : null
             }
-            hasSentRecommendationToday={hasSentRecommendationToday}
+            hasSentRecommendationToday={
+              activeFriend ? sentTodayRecipientIds.has(activeFriend.id) : false
+            }
             playingSongId={playingSongId}
             isAudioPlaying={isAudioPlaying}
             onClose={() => setProfileModalFriendshipId(null)}
@@ -1405,14 +1496,37 @@ export function FriendsView({
               )
             }
             onOpenRecommend={(friendId) => {
-              if (hasSentRecommendationToday) {
+              if (sentTodayRecipientIds.has(friendId)) {
                 onShowToast(t("friends.toastDailyLimit"));
                 return;
               }
               setRecTargetFriendId(friendId);
               setIsRecModalOpen(true);
             }}
+            onOpenSyncCard={() => {
+              if (activeFriend) setSyncCardFriendId(activeFriend.id);
+            }}
             onRemoveFriend={handleRemoveFriend}
+          />
+        );
+      })()}
+
+      {(() => {
+        const targetFriend = syncCardFriendId
+          ? data.friends.find((f) => f.friend.id === syncCardFriendId)?.friend ??
+            null
+          : null;
+        const targetMatch = syncCardFriendId
+          ? tasteMatches.get(syncCardFriendId) ?? null
+          : null;
+        return (
+          <SyncShareCardModal
+            payload={
+              targetFriend && targetMatch
+                ? { me: currentProfile, friend: targetFriend, match: targetMatch }
+                : null
+            }
+            onClose={() => setSyncCardFriendId(null)}
           />
         );
       })()}
@@ -1422,6 +1536,7 @@ export function FriendsView({
         friends={data.friends.map((f) => f.friend)}
         mySongs={mySongs}
         initialRecipientId={recTargetFriendId}
+        sentTodayRecipientIds={sentTodayRecipientIds}
         onClose={() => setIsRecModalOpen(false)}
         onSubmit={handleSendRecommendation}
       />
