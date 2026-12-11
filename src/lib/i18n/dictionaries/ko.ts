@@ -237,7 +237,7 @@ export const ko: Messages = {
     bpmPlaceholder: "예: 120",
     keyLabel: "키 (Key)",
     keyPlaceholder: "예: C / Am",
-    externalUrlLabel: "외부 링크 URL (Apple Music / YouTube / Spotify)",
+    externalUrlLabel: "외부 링크 URL (Apple Music / YouTube / Spotify / Amazon Music)",
     submitEdit: "변경 저장",
     submitNew: "이 곡 기록하기",
     tagGroupGenre: "장르",

@@ -238,7 +238,7 @@ export const en: Messages = {
     bpmPlaceholder: "e.g. 120",
     keyLabel: "Key",
     keyPlaceholder: "e.g. C / Am",
-    externalUrlLabel: "External link (Apple Music / YouTube / Spotify)",
+    externalUrlLabel: "External link (Apple Music / YouTube / Spotify / Amazon Music)",
     submitEdit: "Save changes",
     submitNew: "Log this song",
     tagGroupGenre: "Genre",

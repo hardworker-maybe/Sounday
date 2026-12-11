@@ -16,10 +16,10 @@ import {
   X,
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { getItunesCountryForLocale } from "@/lib/i18n/config";
 import type { FavoriteSong, Profile, SongLog } from "@/types/song";
 import type { FriendSongLog, FriendTasteMatch } from "@/types/friends";
 import { ProfileAvatar } from "@/components/songs/AccountMenuModal";
+import { ExternalMusicLinks } from "@/components/songs/ExternalMusicLinks";
 
 interface FriendProfileModalProps {
   isOpen: boolean;
@@ -125,25 +125,6 @@ export function FriendProfileModal({
   const sharedTags = tasteMatch?.sharedTags ?? [];
   const syncHistory = tasteMatch?.syncHistory ?? [];
   const visibleSyncHistory = showAllSync ? syncHistory : syncHistory.slice(0, 3);
-
-  const queryTerm = featuredSong
-    ? encodeURIComponent(
-        featuredSong.artist
-          ? `${featuredSong.title} ${featuredSong.artist}`
-          : featuredSong.title
-      )
-    : "";
-  const appleMusicCountry = getItunesCountryForLocale(locale).toLowerCase();
-  const appleMusicUrl = featuredSong
-    ? featuredSong.external_url ||
-      `https://music.apple.com/${appleMusicCountry}/search?term=${queryTerm}`
-    : "";
-  const youtubeUrl = featuredSong
-    ? `https://www.youtube.com/results?search_query=${queryTerm}`
-    : "";
-  const spotifyUrl = featuredSong
-    ? `https://open.spotify.com/search/${queryTerm}`
-    : "";
 
   return (
     <div
@@ -399,35 +380,14 @@ export function FriendProfileModal({
                   </button>
                 </div>
 
-                <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-                  <a
-                    href={appleMusicUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1 rounded-xl border border-rose-500/25 bg-rose-500/10 px-2 py-1.5 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/20"
-                  >
-                    Apple Music
-                    <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                  </a>
-                  <a
-                    href={youtubeUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1 rounded-xl border border-red-500/25 bg-red-500/10 px-2 py-1.5 text-[11px] font-semibold text-red-200 transition hover:bg-red-500/20"
-                  >
-                    YouTube
-                    <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                  </a>
-                  <a
-                    href={spotifyUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-2 py-1.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
-                  >
-                    Spotify
-                    <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                  </a>
-                </div>
+                <ExternalMusicLinks
+                  title={featuredSong.title}
+                  artist={featuredSong.artist}
+                  externalUrl={featuredSong.external_url}
+                  locale={locale}
+                  size="sm"
+                  className="mt-2.5"
+                />
               </>
             ) : (
               <p className="py-3 text-center text-xs text-white/50">

@@ -17,9 +17,9 @@ import {
   Loader2,
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { getItunesCountryForLocale } from "@/lib/i18n/config";
 import type { ITunesTrack, SongLog, SongLogInput } from "@/types/song";
 import { AudioPreviewPlayer } from "./AudioPreviewPlayer";
+import { ExternalMusicLinks } from "./ExternalMusicLinks";
 import { ShareButton } from "@/components/share/ShareButton";
 import { useTheme } from "@/components/theme/ThemeProvider";
 
@@ -69,16 +69,6 @@ export function SongDetailModal({
   }, [song, onClose]);
 
   if (!song) return null;
-
-  const queryTerm = encodeURIComponent(
-    song.artist ? `${song.title} ${song.artist}` : song.title
-  );
-  const youtubeUrl = `https://www.youtube.com/results?search_query=${queryTerm}`;
-  const spotifyUrl = `https://open.spotify.com/search/${queryTerm}`;
-  const appleMusicCountry = getItunesCountryForLocale(locale).toLowerCase();
-  const appleMusicUrl =
-    song.external_url ||
-    `https://music.apple.com/${appleMusicCountry}/search?term=${queryTerm}`;
 
   const handleDelete = async () => {
     if (!onDelete) return;
@@ -336,53 +326,13 @@ export function SongDetailModal({
             <h3 className="mb-2 text-xs font-semibold tracking-wider text-zinc-400 uppercase">
               {t("detail.openExternal")}
             </h3>
-            <div className="grid grid-cols-3 gap-2">
-              <a
-                href={appleMusicUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-rose-500/25 bg-rose-500/10 px-2 py-2.5 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/20 sm:px-3 sm:text-xs"
-              >
-                <svg
-                  className="h-3.5 w-3.5 shrink-0 fill-current"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path d="M19.5 3.25a.75.75 0 0 0-.84-.16l-9.5 3.16a.75.75 0 0 0-.51.71v8.87a3.25 3.25 0 1 0 1.5 2.74V11.2l8-2.66v5.29a3.25 3.25 0 1 0 1.5 2.74V3.87a.75.75 0 0 0-.15-.62Z" />
-                </svg>
-                <span>Apple Music</span>
-              </a>
-              <a
-                href={youtubeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-red-500/25 bg-red-500/10 px-2 py-2.5 text-[11px] font-semibold text-red-200 transition hover:bg-red-500/20 sm:px-3 sm:text-xs"
-              >
-                <svg
-                  className="h-3.5 w-3.5 shrink-0 fill-current"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path d="M21.58 7.19a2.75 2.75 0 0 0-1.94-1.95C17.93 4.75 12 4.75 12 4.75s-5.93 0-7.64.49a2.75 2.75 0 0 0-1.94 1.95C1.93 8.91 1.93 12 1.93 12s0 3.09.49 4.81a2.75 2.75 0 0 0 1.94 1.95c1.71.49 7.64.49 7.64.49s5.93 0 7.64-.49a2.75 2.75 0 0 0 1.94-1.95c.49-1.72.49-4.81.49-4.81s0-3.09-.49-4.81ZM10 15.1V8.9l5.2 3.1-5.2 3.1Z" />
-                </svg>
-                <span>YouTube</span>
-              </a>
-              <a
-                href={spotifyUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-2 py-2.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/20 sm:px-3 sm:text-xs"
-              >
-                <svg
-                  className="h-3.5 w-3.5 shrink-0 fill-current"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm4.58 14.43a.74.74 0 0 1-1.03.24c-2.82-1.72-6.37-2.11-10.55-1.16a.75.75 0 0 1-.33-1.46c4.57-1.05 8.49-.6 11.67 1.34a.75.75 0 0 1 .24 1.04Zm1.22-2.72a.93.93 0 0 1-1.29.31c-3.23-1.98-8.15-2.56-11.97-1.4a.94.94 0 1 1-.54-1.8c4.36-1.32 9.78-.68 13.49 1.6a.94.94 0 0 1 .31 1.29Zm.11-2.83C14.04 8.58 7.66 8.37 3.96 9.5a1.12 1.12 0 1 1-.65-2.15c4.24-1.29 11.3-1.04 15.74 1.6a1.12 1.12 0 0 1-1.14 1.93Z" />
-                </svg>
-                <span>Spotify</span>
-              </a>
-            </div>
+            <ExternalMusicLinks
+              title={song.title}
+              artist={song.artist}
+              externalUrl={song.external_url}
+              locale={locale}
+              size="md"
+            />
           </div>
 
           {/* Action Bar */}

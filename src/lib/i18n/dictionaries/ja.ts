@@ -236,7 +236,7 @@ export const ja = {
     bpmPlaceholder: "例: 120",
     keyLabel: "キー (Key)",
     keyPlaceholder: "例: C / Am",
-    externalUrlLabel: "外部リンク URL（Apple Music / YouTube / Spotify）",
+    externalUrlLabel: "外部リンク URL（Apple Music / YouTube / Spotify / Amazon Music）",
     submitEdit: "変更を保存",
     submitNew: "この曲を記録する",
     tagGroupGenre: "ジャンル",

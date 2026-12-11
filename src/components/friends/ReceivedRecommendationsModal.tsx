@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import {
   Disc3,
-  ExternalLink,
   Gift,
   Pause,
   Play,
@@ -12,11 +11,11 @@ import {
   X,
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
-import { getItunesCountryForLocale } from "@/lib/i18n/config";
 import { formatRelativeTime as formatLocalizedRelativeTime } from "@/lib/i18n/format";
 import type { SongLog } from "@/types/song";
 import type { FriendRecommendation } from "@/types/friends";
 import { ProfileAvatar } from "@/components/songs/AccountMenuModal";
+import { ExternalMusicLinks } from "@/components/songs/ExternalMusicLinks";
 
 interface ReceivedRecommendationsModalProps {
   isOpen: boolean;
@@ -64,7 +63,6 @@ export function ReceivedRecommendationsModal({
   onDelete,
 }: ReceivedRecommendationsModalProps) {
   const { locale, t } = useI18n();
-  const appleMusicCountry = getItunesCountryForLocale(locale).toLowerCase();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -122,14 +120,6 @@ export function ReceivedRecommendationsModal({
               const isPlaying = playingSongId === playableId && isAudioPlaying;
               const senderName =
                 rec.sender.display_name || rec.sender.username;
-              const queryTerm = encodeURIComponent(
-                rec.artist ? `${rec.title} ${rec.artist}` : rec.title
-              );
-              const appleMusicUrl =
-                rec.external_url ||
-                `https://music.apple.com/${appleMusicCountry}/search?term=${queryTerm}`;
-              const youtubeUrl = `https://www.youtube.com/results?search_query=${queryTerm}`;
-              const spotifyUrl = `https://open.spotify.com/search/${queryTerm}`;
 
               return (
                 <div
@@ -239,47 +229,18 @@ export function ReceivedRecommendationsModal({
                   )}
 
                   {/* Streaming Links */}
-                  <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-                    <a
-                      href={appleMusicUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (!rec.is_read) onMarkRead(rec.id);
-                      }}
-                      className="flex items-center justify-center gap-1 rounded-xl border border-rose-500/25 bg-rose-500/10 px-2 py-1.5 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/20"
-                    >
-                      Apple Music
-                      <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                    </a>
-                    <a
-                      href={youtubeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (!rec.is_read) onMarkRead(rec.id);
-                      }}
-                      className="flex items-center justify-center gap-1 rounded-xl border border-red-500/25 bg-red-500/10 px-2 py-1.5 text-[11px] font-semibold text-red-200 transition hover:bg-red-500/20"
-                    >
-                      YouTube
-                      <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                    </a>
-                    <a
-                      href={spotifyUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (!rec.is_read) onMarkRead(rec.id);
-                      }}
-                      className="flex items-center justify-center gap-1 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-2 py-1.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
-                    >
-                      Spotify
-                      <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                    </a>
-                  </div>
+                  <ExternalMusicLinks
+                    title={rec.title}
+                    artist={rec.artist}
+                    externalUrl={rec.external_url}
+                    locale={locale}
+                    size="sm"
+                    className="mt-2.5"
+                    onLinkClick={(e) => {
+                      e.stopPropagation();
+                      if (!rec.is_read) onMarkRead(rec.id);
+                    }}
+                  />
                 </div>
               );
             })

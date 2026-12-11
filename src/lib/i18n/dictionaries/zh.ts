@@ -230,7 +230,7 @@ export const zh: Messages = {
     bpmPlaceholder: "例：120",
     keyLabel: "调性 (Key)",
     keyPlaceholder: "例：C / Am",
-    externalUrlLabel: "外部链接（Apple Music / YouTube / Spotify）",
+    externalUrlLabel: "外部链接（Apple Music / YouTube / Spotify / Amazon Music）",
     submitEdit: "保存修改",
     submitNew: "记录这首歌",
     tagGroupGenre: "曲风",
