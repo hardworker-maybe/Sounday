@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import {
   Disc3,
   Pause,
@@ -15,6 +14,7 @@ import { useI18n } from "@/components/i18n/I18nProvider";
 interface FloatingMiniPlayerProps {
   song: SongLog | null;
   isPlaying: boolean;
+  progress: number;
   hasPrev: boolean;
   hasNext: boolean;
   onTogglePlay: () => void;
@@ -22,12 +22,12 @@ interface FloatingMiniPlayerProps {
   onNext: () => void;
   onOpenDetail: (song: SongLog) => void;
   onClose: () => void;
-  onPlayingStateChange: (playing: boolean) => void;
 }
 
 export function FloatingMiniPlayer({
   song,
   isPlaying,
+  progress,
   hasPrev,
   hasNext,
   onTogglePlay,
@@ -35,76 +35,13 @@ export function FloatingMiniPlayer({
   onNext,
   onOpenDetail,
   onClose,
-  onPlayingStateChange,
 }: FloatingMiniPlayerProps) {
   const { t } = useI18n();
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [progress, setProgress] = useState(0);
-
-  // Load new track when song changes
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio || !song?.preview_url) return;
-
-    audio.src = song.preview_url;
-    audio.currentTime = 0;
-    setProgress(0);
-
-    if (isPlaying) {
-      audio.play().catch(() => {
-        onPlayingStateChange(false);
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [song?.id, song?.preview_url]);
-
-  // Sync play/pause toggle
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio || !song?.preview_url) return;
-
-    if (isPlaying) {
-      audio.play().catch(() => {
-        onPlayingStateChange(false);
-      });
-    } else {
-      audio.pause();
-    }
-  }, [isPlaying, song?.preview_url, onPlayingStateChange]);
-
-  // Audio listeners
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    const handleTimeUpdate = () => {
-      if (audio.duration > 0) {
-        setProgress(Math.min((audio.currentTime / audio.duration) * 100, 100));
-      }
-    };
-    const handleEnded = () => {
-      setProgress(0);
-      if (hasNext) {
-        onNext();
-      } else {
-        onPlayingStateChange(false);
-      }
-    };
-
-    audio.addEventListener("timeupdate", handleTimeUpdate);
-    audio.addEventListener("ended", handleEnded);
-    return () => {
-      audio.removeEventListener("timeupdate", handleTimeUpdate);
-      audio.removeEventListener("ended", handleEnded);
-    };
-  }, [hasNext, onNext, onPlayingStateChange]);
 
   if (!song || !song.preview_url) return null;
 
   return (
     <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+78px)] z-40 px-3 lg:bottom-5 lg:left-[264px] lg:right-0">
-      <audio ref={audioRef} preload="none" />
-
       <div className="liquid-glass-strong relative mx-auto max-w-xl overflow-hidden rounded-full px-2.5 py-2 pr-3 shadow-2xl">
         {/* Subtle progress bar along the bottom edge */}
         <div className="pointer-events-none absolute inset-x-6 bottom-0 h-[2.5px] overflow-hidden rounded-full bg-white/10">

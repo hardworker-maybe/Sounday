@@ -26,6 +26,15 @@ import { useTheme } from "@/components/theme/ThemeProvider";
 interface SongDetailModalProps {
   song: SongLog | null;
   readOnly?: boolean;
+  isCurrentTrack?: boolean;
+  isAudioPlaying?: boolean;
+  audioCurrentTime?: number;
+  audioDuration?: number;
+  audioIsMuted?: boolean;
+  audioError?: string | null;
+  onPlaySong?: (song: SongLog) => void;
+  onSeekAudio?: (nextTime: number, forSongId?: string) => void;
+  onToggleMute?: () => void;
   onClose: () => void;
   onEdit?: (song: SongLog) => void;
   onDelete?: (id: string) => Promise<void> | void;
@@ -39,6 +48,15 @@ interface SongDetailModalProps {
 export function SongDetailModal({
   song,
   readOnly = false,
+  isCurrentTrack = false,
+  isAudioPlaying = false,
+  audioCurrentTime = 0,
+  audioDuration = 30,
+  audioIsMuted = false,
+  audioError = null,
+  onPlaySong,
+  onSeekAudio,
+  onToggleMute,
   onClose,
   onEdit,
   onDelete,
@@ -225,6 +243,25 @@ export function SongDetailModal({
               <AudioPreviewPlayer
                 previewUrl={song.preview_url}
                 title={song.title}
+                controlled={
+                  onPlaySong
+                    ? {
+                        isPlaying: isCurrentTrack && isAudioPlaying,
+                        currentTime: isCurrentTrack ? audioCurrentTime : 0,
+                        duration: isCurrentTrack ? audioDuration : 30,
+                        isMuted: audioIsMuted,
+                        error: isCurrentTrack ? audioError : null,
+                        onTogglePlay: () => onPlaySong(song),
+                        onSeek: (nextTime) => {
+                          if (!isCurrentTrack) {
+                            onPlaySong(song);
+                          }
+                          onSeekAudio?.(nextTime, song.id);
+                        },
+                        onToggleMute: () => onToggleMute?.(),
+                      }
+                    : undefined
+                }
               />
             ) : !readOnly && onQuickEnrich ? (
               <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-4 sm:flex-row">

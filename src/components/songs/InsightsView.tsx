@@ -33,6 +33,7 @@ interface InsightsViewProps {
   onChangePeriod: (next: PeriodFilter) => void;
   onSelectSong: (song: SongLog) => void;
   onQuickPlay: (song: SongLog) => void;
+  onPlayExternalSong: (song: SongLog, queue?: SongLog[]) => void;
   onQuickAddSong: (input: SongLogInput) => Promise<void> | void;
   onOpenMonthlyCard: () => void;
   onSelectTagFilter: (tag: string) => void;
@@ -76,6 +77,7 @@ export function InsightsView({
   onChangePeriod,
   onSelectSong,
   onQuickPlay,
+  onPlayExternalSong,
   onQuickAddSong,
   onOpenMonthlyCard,
   onSelectTagFilter,
@@ -235,6 +237,9 @@ export function InsightsView({
         songs={songs}
         todayIso={todayIso}
         readOnly={readOnly}
+        playingSongId={playingSongId}
+        isAudioPlaying={isAudioPlaying}
+        onPlayExternalSong={onPlayExternalSong}
         onAddSong={onQuickAddSong}
       />
 

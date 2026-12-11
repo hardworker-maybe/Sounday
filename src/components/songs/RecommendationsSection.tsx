@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Check,
   Disc3,
@@ -19,13 +19,42 @@ interface RecommendationsSectionProps {
   songs: SongLog[];
   todayIso: string;
   readOnly: boolean;
+  playingSongId: string | null;
+  isAudioPlaying: boolean;
+  onPlayExternalSong: (song: SongLog, queue?: SongLog[]) => void;
   onAddSong: (input: SongLogInput) => Promise<void> | void;
+}
+
+function recommendedTrackToSongLog(
+  track: RecommendedTrack,
+  todayIso: string
+): SongLog {
+  return {
+    id: `discover-${track.trackId}`,
+    user_id: "discover",
+    listened_date: todayIso,
+    title: track.title,
+    artist: track.artist,
+    artwork_url: track.artworkUrl || null,
+    preview_url: track.previewUrl,
+    external_url: track.externalUrl,
+    rating: null,
+    tags: track.genre ? [track.genre] : [],
+    memo: track.reason || null,
+    bpm: null,
+    musical_key: null,
+    is_public: true,
+    created_at: `${todayIso}T00:00:00.000Z`,
+  };
 }
 
 export function RecommendationsSection({
   songs,
   todayIso,
   readOnly,
+  playingSongId,
+  isAudioPlaying,
+  onPlayExternalSong,
   onAddSong,
 }: RecommendationsSectionProps) {
   const { locale, t } = useI18n();
@@ -34,10 +63,6 @@ export function RecommendationsSection({
   const [isLoading, setIsLoading] = useState(false);
   const [addedIds, setAddedIds] = useState<Set<number>>(new Set());
   const [savingId, setSavingId] = useState<number | null>(null);
-
-  // Local inline audio preview for suggested tracks
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [playingTrackId, setPlayingTrackId] = useState<number | null>(null);
 
   // Extract weighted favorite artists & genres from user's history
   const profileSignals = useMemo(() => {
@@ -105,33 +130,18 @@ export function RecommendationsSection({
     });
   }, [seed, fetchRecommendations]);
 
-  // Cleanup audio on unmount
-  useEffect(() => {
-    return () => {
-      audioRef.current?.pause();
-    };
-  }, []);
+  const playableQueue = useMemo(
+    () =>
+      tracks
+        .filter((t) => Boolean(t.previewUrl))
+        .map((t) => recommendedTrackToSongLog(t, todayIso)),
+    [tracks, todayIso]
+  );
 
   const handleTogglePreview = (track: RecommendedTrack) => {
     if (!track.previewUrl) return;
-    if (!audioRef.current) {
-      audioRef.current = new Audio();
-      audioRef.current.addEventListener("ended", () => setPlayingTrackId(null));
-    }
-
-    const audio = audioRef.current;
-    if (playingTrackId === track.trackId) {
-      audio.pause();
-      setPlayingTrackId(null);
-    } else {
-      audio.pause();
-      audio.src = track.previewUrl;
-      audio.currentTime = 0;
-      audio
-        .play()
-        .then(() => setPlayingTrackId(track.trackId))
-        .catch(() => setPlayingTrackId(null));
-    }
+    const playableSong = recommendedTrackToSongLog(track, todayIso);
+    onPlayExternalSong(playableSong, playableQueue);
   };
 
   const handleQuickAdd = async (track: RecommendedTrack) => {
@@ -173,8 +183,6 @@ export function RecommendationsSection({
         <button
           type="button"
           onClick={() => {
-            audioRef.current?.pause();
-            setPlayingTrackId(null);
             setSeed((s) => s + 1);
           }}
           disabled={isLoading}
@@ -203,7 +211,8 @@ export function RecommendationsSection({
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {tracks.map((track) => {
-            const isPlaying = playingTrackId === track.trackId;
+            const isPlaying =
+              playingSongId === `discover-${track.trackId}` && isAudioPlaying;
             const isAdded = addedIds.has(track.trackId);
             const isSaving = savingId === track.trackId;
 

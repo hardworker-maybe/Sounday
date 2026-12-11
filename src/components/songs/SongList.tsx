@@ -52,6 +52,7 @@ import { SongCard } from "./SongCard";
 import { SongDetailModal } from "./SongDetailModal";
 import { SongFormModal } from "./SongFormModal";
 import { FloatingMiniPlayer } from "./FloatingMiniPlayer";
+import { useUnifiedAudioPlayer } from "./useUnifiedAudioPlayer";
 import { LiquidCalendarModal } from "./LiquidCalendarModal";
 import { InsightsView } from "./InsightsView";
 import { FavoritesView } from "./FavoritesView";
@@ -426,11 +427,11 @@ export function SongList({
   const handleQuickPlay = useCallback(
     (song: SongLog) => {
       if (!song.preview_url) return;
-      setExternalPlayingSong(null);
-      setExternalQueue([]);
       if (playingSongId === song.id) {
         setIsAudioPlaying((prev) => !prev);
       } else {
+        setExternalPlayingSong(null);
+        setExternalQueue([]);
         setPlayingSongId(song.id);
         setIsAudioPlaying(true);
       }
@@ -470,6 +471,21 @@ export function SongList({
       setIsAudioPlaying(true);
     }
   }, [playingIndex, playableQueue, externalPlayingSong]);
+
+  const unifiedAudioRef = useRef<HTMLAudioElement | null>(null);
+  const audioPlayer = useUnifiedAudioPlayer({
+    audioRef: unifiedAudioRef,
+    song: playingSong,
+    isPlaying: isAudioPlaying,
+    hasNext: playingIndex >= 0 && playingIndex < playableQueue.length - 1,
+    onNext: handleNextTrack,
+    onPlayingStateChange: setIsAudioPlaying,
+  });
+
+  const activeSelectedSong = useMemo(() => {
+    if (!selectedSong) return null;
+    return songs.find((s) => s.id === selectedSong.id) ?? selectedSong;
+  }, [selectedSong, songs]);
 
   const spotlightHeroArtwork =
     (playingSong && isAudioPlaying && playingSong.artwork_url) ||
@@ -1680,6 +1696,7 @@ export function SongList({
               onChangePeriod={setPeriodFilter}
               onSelectSong={setSelectedSong}
               onQuickPlay={handleQuickPlay}
+              onPlayExternalSong={handlePlayExternalSong}
               onQuickAddSong={handleQuickAddRecommended}
               onOpenMonthlyCard={() =>
                 setShareCard({
@@ -1764,10 +1781,14 @@ export function SongList({
         </button>
       )}
 
+      {/* Persistent unified audio element for all previews across the app */}
+      <audio ref={unifiedAudioRef} preload="none" />
+
       {/* Floating Apple Music-style Liquid Glass Mini-Player */}
       <FloatingMiniPlayer
         song={playingSong}
         isPlaying={isAudioPlaying}
+        progress={audioPlayer.progress}
         hasPrev={playingIndex > 0}
         hasNext={playingIndex >= 0 && playingIndex < playableQueue.length - 1}
         onTogglePlay={() => setIsAudioPlaying((p) => !p)}
@@ -1784,13 +1805,23 @@ export function SongList({
           setExternalPlayingSong(null);
           setExternalQueue([]);
         }}
-        onPlayingStateChange={setIsAudioPlaying}
       />
 
       {/* Modals */}
       <SongDetailModal
-        song={selectedSong}
+        song={activeSelectedSong}
         readOnly={readOnly}
+        isCurrentTrack={
+          Boolean(activeSelectedSong) && playingSongId === activeSelectedSong?.id
+        }
+        isAudioPlaying={isAudioPlaying}
+        audioCurrentTime={audioPlayer.currentTime}
+        audioDuration={audioPlayer.duration}
+        audioIsMuted={audioPlayer.isMuted}
+        audioError={audioPlayer.error}
+        onPlaySong={handleQuickPlay}
+        onSeekAudio={audioPlayer.seek}
+        onToggleMute={audioPlayer.toggleMute}
         onClose={() => setSelectedSong(null)}
         onEdit={(song) => {
           setSelectedSong(null);
