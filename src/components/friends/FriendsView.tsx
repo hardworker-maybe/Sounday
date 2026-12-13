@@ -30,6 +30,7 @@ import type { Profile, SongLog, SongLogInput } from "@/types/song";
 import {
   type FriendRecommendation,
   type FriendRecommendationInput,
+  type FriendSongLog,
   type FriendsOverviewData,
   type ReactionEmoji,
 } from "@/types/friends";
@@ -75,7 +76,15 @@ interface FriendsViewProps {
   todayIso: string;
   playingSongId: string | null;
   isAudioPlaying: boolean;
+  isSongDetailOpen?: boolean;
   onPlayExternalSong: (song: SongLog, queue?: SongLog[]) => void;
+  onSelectFriendSong?: (
+    song: FriendSongLog,
+    groupSongs?: FriendSongLog[]
+  ) => void;
+  onRegisterReactionHandler?: (
+    handler: ((songId: string) => void) | null
+  ) => void;
   onQuickAddSong: (input: SongLogInput) => Promise<void> | void;
   onShowToast: (msg: string) => void;
   onBadgeCountChange?: (count: number) => void;
@@ -111,7 +120,10 @@ export function FriendsView({
   todayIso,
   playingSongId,
   isAudioPlaying,
+  isSongDetailOpen = false,
   onPlayExternalSong,
+  onSelectFriendSong,
+  onRegisterReactionHandler,
   onQuickAddSong,
   onShowToast,
   onBadgeCountChange,
@@ -415,38 +427,48 @@ export function FriendsView({
     onShowToast(t("friends.toastRadioStarted", { count: queue.length }));
   };
 
-  const handleToggleReaction = async (
-    songId: string,
-    emoji: ReactionEmoji = "🎧"
-  ) => {
-    setData((prev) => ({
-      ...prev,
-      friendSongs: prev.friendSongs.map((s) => {
-        if (s.id !== songId) return s;
-        const hasEntry = s.reactions.some((r) => r.emoji === emoji);
-        const nextReactions = hasEntry
-          ? s.reactions.map((r) => {
-              if (r.emoji !== emoji) return r;
-              const nextReacted = !r.reactedByMe;
-              return {
-                ...r,
-                reactedByMe: nextReacted,
-                count: Math.max(0, r.count + (nextReacted ? 1 : -1)),
-              };
-            })
-          : [...s.reactions, { emoji, count: 1, reactedByMe: true }];
-        return { ...s, reactions: nextReactions };
-      }),
-    }));
+  const handleToggleReaction = useCallback(
+    async (songId: string, emoji: ReactionEmoji = "🎧") => {
+      setData((prev) => ({
+        ...prev,
+        friendSongs: prev.friendSongs.map((s) => {
+          if (s.id !== songId) return s;
+          const hasEntry = s.reactions.some((r) => r.emoji === emoji);
+          const nextReactions = hasEntry
+            ? s.reactions.map((r) => {
+                if (r.emoji !== emoji) return r;
+                const nextReacted = !r.reactedByMe;
+                return {
+                  ...r,
+                  reactedByMe: nextReacted,
+                  count: Math.max(0, r.count + (nextReacted ? 1 : -1)),
+                };
+              })
+            : [...s.reactions, { emoji, count: 1, reactedByMe: true }];
+          return { ...s, reactions: nextReactions };
+        }),
+      }));
 
-    if (mode === "supabase") {
-      const res = await toggleSongReactionAction(songId, emoji);
-      if (res.error) {
-        onShowToast(t("friends.toastError", { error: res.error }));
-        loadOverview();
+      if (mode === "supabase") {
+        const res = await toggleSongReactionAction(songId, emoji);
+        if (res.error) {
+          onShowToast(t("friends.toastError", { error: res.error }));
+          loadOverview();
+        }
       }
-    }
-  };
+    },
+    [mode, onShowToast, t, loadOverview]
+  );
+
+  useEffect(() => {
+    if (!onRegisterReactionHandler) return;
+    onRegisterReactionHandler((songId: string) => {
+      void handleToggleReaction(songId, "🎧");
+    });
+    return () => {
+      onRegisterReactionHandler(null);
+    };
+  }, [onRegisterReactionHandler, handleToggleReaction]);
 
   const handleAddToMyLog = async (
     item: {
@@ -903,7 +925,16 @@ export function FriendsView({
                     return (
                       <article
                         key={song.id}
-                        className={`liquid-glass flex flex-col gap-2 rounded-[20px] p-2.5 transition hover:bg-white/[0.11] ${
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => onSelectFriendSong?.(song, group.songs)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            onSelectFriendSong?.(song, group.songs);
+                          }
+                        }}
+                        className={`liquid-glass flex flex-col gap-2 rounded-[20px] p-2.5 text-left transition hover:bg-white/[0.11] cursor-pointer focus:outline-none ${
                           isSameDayTrackSync
                             ? "ring-1 ring-rose-400/45"
                             : isTrackSyncedWithMe
@@ -915,9 +946,10 @@ export function FriendsView({
                         <div className="flex items-center gap-2.5">
                           <button
                             type="button"
-                            onClick={() =>
-                              handlePlaySong(song, filteredFeedSongs)
-                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handlePlaySong(song, filteredFeedSongs);
+                            }}
                             aria-label={
                               isPlaying ? t("common.pause") : t("common.preview")
                             }
@@ -990,6 +1022,7 @@ export function FriendsView({
                           <div className="flex min-w-0 items-center gap-1.5">
                             <Link
                               href={`/u/${song.author.username}`}
+                              onClick={(e) => e.stopPropagation()}
                               className="group flex min-w-0 items-center gap-1.5"
                             >
                               <div
@@ -1036,7 +1069,10 @@ export function FriendsView({
                           <div className="flex shrink-0 items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => handleToggleReaction(song.id, "🎧")}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleReaction(song.id, "🎧");
+                              }}
                               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition active:scale-95 cursor-pointer ${
                                 listenedByMe
                                   ? "bg-rose-500/30 text-rose-100 ring-1 ring-rose-400/50"
@@ -1054,7 +1090,10 @@ export function FriendsView({
 
                             <button
                               type="button"
-                              onClick={() => handleAddToMyLog(song, authorName)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleAddToMyLog(song, authorName);
+                              }}
                               className="inline-flex items-center gap-0.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold text-white/90 transition hover:bg-white/20 active:scale-95 cursor-pointer"
                             >
                               <Plus className="h-3 w-3" />
@@ -1079,42 +1118,59 @@ export function FriendsView({
                     {friendTopPicks.map((song) => {
                       const isPlaying =
                         playingSongId === song.id && isAudioPlaying;
+                      const isResolving = resolvingPreviewId === song.id;
                       return (
                         <div
                           key={`pick-${song.id}`}
-                          className="liquid-glass w-32 shrink-0 rounded-2xl p-2"
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => onSelectFriendSong?.(song)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              onSelectFriendSong?.(song);
+                            }
+                          }}
+                          className="liquid-glass group w-32 shrink-0 rounded-2xl p-2 text-left transition hover:bg-white/[0.11] active:scale-[0.98] cursor-pointer focus:outline-none"
                         >
-                          <button
-                            type="button"
-                            onClick={() => handlePlaySong(song, friendTopPicks)}
-                            className="group relative aspect-square w-full overflow-hidden rounded-xl bg-white/10 cursor-pointer"
-                          >
+                          <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-white/10">
                             {song.artwork_url ? (
                               <img
                                 src={song.artwork_url}
                                 alt={song.title}
-                                className="h-full w-full object-cover"
+                                className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                               />
                             ) : (
                               <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-500/35 to-indigo-500/35">
                                 <Disc3 className="h-7 w-7 text-white/70" />
                               </div>
                             )}
-                            <span
-                              data-keep-light-text
-                              className={`absolute inset-0 flex items-center justify-center bg-black/35 transition ${
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handlePlaySong(song, friendTopPicks);
+                              }}
+                              aria-label={
                                 isPlaying
-                                  ? "opacity-100"
-                                  : "opacity-0 group-hover:opacity-100"
+                                  ? t("common.pause")
+                                  : t("common.preview")
+                              }
+                              className={`absolute right-1.5 bottom-1.5 flex h-8 w-8 items-center justify-center rounded-full transition duration-200 active:scale-90 cursor-pointer ${
+                                isPlaying || isResolving
+                                  ? "opacity-100 bg-rose-500 text-white shadow-lg shadow-rose-500/50 ring-1 ring-white/50"
+                                  : "opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 focus:opacity-100 bg-black/55 text-white ring-1 ring-white/35 backdrop-blur-xl hover:bg-white hover:text-zinc-950"
                               }`}
                             >
-                              {isPlaying ? (
-                                <Pause className="h-5 w-5 fill-white text-white" />
+                              {isResolving ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : isPlaying ? (
+                                <Pause className="h-3.5 w-3.5 fill-current" />
                               ) : (
-                                <Play className="h-5 w-5 translate-x-0.5 fill-white text-white" />
+                                <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />
                               )}
-                            </span>
-                          </button>
+                            </button>
+                          </div>
                           <div className="mt-1.5 truncate text-[11px] font-bold text-white">
                             {song.title}
                           </div>
@@ -1474,6 +1530,7 @@ export function FriendsView({
         return (
           <FriendProfileModal
             isOpen={Boolean(activeFriendship)}
+            suspendEscape={isSongDetailOpen}
             friendshipId={activeFriendship?.id ?? null}
             friend={activeFriend}
             latestSong={activeLatestSong}
@@ -1486,6 +1543,7 @@ export function FriendsView({
             playingSongId={playingSongId}
             isAudioPlaying={isAudioPlaying}
             onClose={() => setProfileModalFriendshipId(null)}
+            onSelectSong={(song) => onSelectFriendSong?.(song)}
             onPlaySong={(song) => handlePlaySong(song)}
             onAddToLog={(song) =>
               handleAddToMyLog(

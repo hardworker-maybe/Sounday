@@ -239,6 +239,7 @@ export function InsightsView({
         readOnly={readOnly}
         playingSongId={playingSongId}
         isAudioPlaying={isAudioPlaying}
+        onSelectSong={onSelectSong}
         onPlayExternalSong={onPlayExternalSong}
         onAddSong={onQuickAddSong}
       />
