@@ -17,6 +17,7 @@ interface FloatingMiniPlayerProps {
   progress: number;
   hasPrev: boolean;
   hasNext: boolean;
+  canOpenDetail?: boolean;
   onTogglePlay: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -30,6 +31,7 @@ export function FloatingMiniPlayer({
   progress,
   hasPrev,
   hasNext,
+  canOpenDetail = true,
   onTogglePlay,
   onPrev,
   onNext,
@@ -52,38 +54,68 @@ export function FloatingMiniPlayer({
         </div>
 
         <div className="flex items-center gap-2.5 sm:gap-3">
-          {/* Artwork + Song Info (click to open detail modal) */}
-          <button
-            type="button"
-            onClick={() => onOpenDetail(song)}
-            className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
-          >
-            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-black/40 shadow-md ring-1 ring-white/25">
-              {song.artwork_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={song.artwork_url}
-                  alt={song.title}
-                  className={`h-full w-full object-cover ${
-                    isPlaying ? "animate-[spin_14s_linear_infinite]" : ""
-                  }`}
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-500/60 to-indigo-600/60">
-                  <Disc3 className="h-5 w-5 text-white" />
-                </div>
-              )}
-            </div>
+          {/* Artwork + Song Info (click to open detail modal when supported) */}
+          {canOpenDetail ? (
+            <button
+              type="button"
+              onClick={() => onOpenDetail(song)}
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
+            >
+              <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-black/40 shadow-md ring-1 ring-white/25">
+                {song.artwork_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={song.artwork_url}
+                    alt={song.title}
+                    className={`h-full w-full object-cover ${
+                      isPlaying ? "animate-[spin_14s_linear_infinite]" : ""
+                    }`}
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-500/60 to-indigo-600/60">
+                    <Disc3 className="h-5 w-5 text-white" />
+                  </div>
+                )}
+              </div>
 
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-xs font-bold text-white sm:text-sm">
-                {song.title}
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-xs font-bold text-white sm:text-sm">
+                  {song.title}
+                </div>
+                <div className="truncate text-[11px] text-white/65">
+                  {song.artist || t("player.preview30sLabel")}
+                </div>
               </div>
-              <div className="truncate text-[11px] text-white/65">
-                {song.artist || t("player.preview30sLabel")}
+            </button>
+          ) : (
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-default">
+              <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-black/40 shadow-md ring-1 ring-white/25">
+                {song.artwork_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={song.artwork_url}
+                    alt={song.title}
+                    className={`h-full w-full object-cover ${
+                      isPlaying ? "animate-[spin_14s_linear_infinite]" : ""
+                    }`}
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-rose-500/60 to-indigo-600/60">
+                    <Disc3 className="h-5 w-5 text-white" />
+                  </div>
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-xs font-bold text-white sm:text-sm">
+                  {song.title}
+                </div>
+                <div className="truncate text-[11px] text-white/65">
+                  {song.artist || t("player.preview30sLabel")}
+                </div>
               </div>
             </div>
-          </button>
+          )}
 
           {/* Controls */}
           <div className="flex shrink-0 items-center gap-1">

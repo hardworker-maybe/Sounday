@@ -36,6 +36,7 @@ import type {
   SongLogInput,
   ViewMode,
 } from "@/types/song";
+import type { FriendSongLog } from "@/types/friends";
 import { DEMO_PROFILE } from "@/data/seedSongs";
 import { SoundayIcon } from "@/components/brand/SoundayIcon";
 import {
@@ -44,7 +45,10 @@ import {
   deleteSongAction,
   updateSongAction,
 } from "@/lib/actions/songs";
-import { updateFavoriteSongAction } from "@/lib/actions/friends";
+import {
+  toggleSongReactionAction,
+  updateFavoriteSongAction,
+} from "@/lib/actions/friends";
 import { createClient } from "@/lib/supabase/client";
 import { exportSongsToExcel, parseExcelSongs } from "@/lib/excel";
 import { AccountMenuModal, ProfileAvatar } from "./AccountMenuModal";
@@ -104,6 +108,33 @@ function formatSlashDate(isoDate: string): string {
   return `${m}/${d}(${weekdays[date.getDay()]})`;
 }
 
+function isFriendSongLog(
+  song: SongLog | null | undefined
+): song is FriendSongLog {
+  return Boolean(song && "author" in song && "reactions" in song);
+}
+
+function isDiscoverSong(song: SongLog | null | undefined): boolean {
+  return Boolean(song && song.id.startsWith("discover-"));
+}
+
+function toggleListenedReaction(song: FriendSongLog): FriendSongLog {
+  const emoji = "🎧" as const;
+  const hasEntry = song.reactions.some((r) => r.emoji === emoji);
+  const nextReactions = hasEntry
+    ? song.reactions.map((r) => {
+        if (r.emoji !== emoji) return r;
+        const nextReacted = !r.reactedByMe;
+        return {
+          ...r,
+          reactedByMe: nextReacted,
+          count: Math.max(0, r.count + (nextReacted ? 1 : -1)),
+        };
+      })
+    : [...song.reactions, { emoji, count: 1, reactedByMe: true }];
+  return { ...song, reactions: nextReactions };
+}
+
 export function SongList({
   initialSongs,
   profile,
@@ -158,6 +189,12 @@ export function SongList({
   const [friendsBadgeCount, setFriendsBadgeCount] = useState(0);
 
   const [selectedSong, setSelectedSong] = useState<SongLog | null>(null);
+  const [selectedFriendGroup, setSelectedFriendGroup] = useState<
+    FriendSongLog[]
+  >([]);
+  const friendReactionHandlerRef = useRef<((songId: string) => void) | null>(
+    null
+  );
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingSong, setEditingSong] = useState<SongLog | null>(null);
   const [defaultFormDate, setDefaultFormDate] = useState<string | undefined>(
@@ -486,6 +523,86 @@ export function SongList({
     if (!selectedSong) return null;
     return songs.find((s) => s.id === selectedSong.id) ?? selectedSong;
   }, [selectedSong, songs]);
+
+  const activeSelectedFriendSong = isFriendSongLog(activeSelectedSong)
+    ? activeSelectedSong
+    : null;
+  const activeSelectedDiscoverSong = isDiscoverSong(activeSelectedSong)
+    ? activeSelectedSong
+    : null;
+  const isDetailReadOnly =
+    readOnly ||
+    Boolean(activeSelectedFriendSong) ||
+    Boolean(activeSelectedDiscoverSong);
+
+  const handleSelectOwnSong = (song: SongLog) => {
+    setSelectedFriendGroup([]);
+    setSelectedSong(song);
+  };
+
+  const handleSelectFriendSong = (
+    song: FriendSongLog,
+    groupSongs?: FriendSongLog[]
+  ) => {
+    setSelectedFriendGroup(
+      groupSongs && groupSongs.length > 1 ? groupSongs : []
+    );
+    setSelectedSong(song);
+  };
+
+  const handleRegisterFriendReactionHandler = useCallback(
+    (handler: ((songId: string) => void) | null) => {
+      friendReactionHandlerRef.current = handler;
+    },
+    []
+  );
+
+  const handleToggleDetailReaction = async (target: SongLog) => {
+    if (!isFriendSongLog(target)) return;
+    const songId = target.id;
+
+    setSelectedSong((prev) =>
+      isFriendSongLog(prev) && prev.id === songId
+        ? toggleListenedReaction(prev)
+        : prev
+    );
+    setSelectedFriendGroup((prev) =>
+      prev.map((item) =>
+        item.id === songId ? toggleListenedReaction(item) : item
+      )
+    );
+    setExternalPlayingSong((prev) =>
+      isFriendSongLog(prev) && prev.id === songId
+        ? toggleListenedReaction(prev)
+        : prev
+    );
+    setExternalQueue((prev) =>
+      prev.map((item) =>
+        isFriendSongLog(item) && item.id === songId
+          ? toggleListenedReaction(item)
+          : item
+      )
+    );
+
+    if (friendReactionHandlerRef.current) {
+      friendReactionHandlerRef.current(songId);
+      return;
+    }
+
+    if (mode === "supabase") {
+      const res = await toggleSongReactionAction(songId, "🎧");
+      if (res.error) {
+        showToast(t("friends.toastError", { error: res.error }));
+      }
+    }
+  };
+
+  const canOpenPlayingDetail = Boolean(
+    playingSong &&
+      (songs.some((s) => s.id === playingSong.id) ||
+        isFriendSongLog(playingSong) ||
+        isDiscoverSong(playingSong))
+  );
 
   const spotlightHeroArtwork =
     (playingSong && isAudioPlaying && playingSong.artwork_url) ||
@@ -1374,7 +1491,7 @@ export function SongList({
                         isCurrentlyPlaying={
                           playingSongId === song.id && isAudioPlaying
                         }
-                        onSelect={setSelectedSong}
+                        onSelect={handleSelectOwnSong}
                         onQuickPlay={handleQuickPlay}
                       />
                     ))}
@@ -1608,7 +1725,7 @@ export function SongList({
                             isCurrentlyPlaying={
                               playingSongId === song.id && isAudioPlaying
                             }
-                            onSelect={setSelectedSong}
+                            onSelect={handleSelectOwnSong}
                             onQuickPlay={handleQuickPlay}
                           />
                         ))}
@@ -1627,7 +1744,7 @@ export function SongList({
                         isCurrentlyPlaying={
                           playingSongId === song.id && isAudioPlaying
                         }
-                        onSelect={setSelectedSong}
+                        onSelect={handleSelectOwnSong}
                         onQuickPlay={handleQuickPlay}
                       />
                     ))}
@@ -1649,7 +1766,10 @@ export function SongList({
               todayIso={todayIso}
               playingSongId={playingSongId}
               isAudioPlaying={isAudioPlaying}
+              isSongDetailOpen={Boolean(activeSelectedSong)}
               onPlayExternalSong={handlePlayExternalSong}
+              onSelectFriendSong={handleSelectFriendSong}
+              onRegisterReactionHandler={handleRegisterFriendReactionHandler}
               onQuickAddSong={handleQuickAddRecommended}
               onShowToast={showToast}
               onBadgeCountChange={setFriendsBadgeCount}
@@ -1664,7 +1784,7 @@ export function SongList({
               songs={songs}
               playingSongId={playingSongId}
               isAudioPlaying={isAudioPlaying}
-              onSelectSong={setSelectedSong}
+              onSelectSong={handleSelectOwnSong}
               onQuickPlay={handleQuickPlay}
               onTogglePlay={() => setIsAudioPlaying((p) => !p)}
               onStartDigestPlay={(list) => {
@@ -1694,7 +1814,7 @@ export function SongList({
               isAudioPlaying={isAudioPlaying}
               readOnly={readOnly}
               onChangePeriod={setPeriodFilter}
-              onSelectSong={setSelectedSong}
+              onSelectSong={handleSelectOwnSong}
               onQuickPlay={handleQuickPlay}
               onPlayExternalSong={handlePlayExternalSong}
               onQuickAddSong={handleQuickAddRecommended}
@@ -1791,12 +1911,15 @@ export function SongList({
         progress={audioPlayer.progress}
         hasPrev={playingIndex > 0}
         hasNext={playingIndex >= 0 && playingIndex < playableQueue.length - 1}
+        canOpenDetail={canOpenPlayingDetail}
         onTogglePlay={() => setIsAudioPlaying((p) => !p)}
         onPrev={handlePrevTrack}
         onNext={handleNextTrack}
         onOpenDetail={(song) => {
-          if (songs.some((s) => s.id === song.id)) {
-            setSelectedSong(song);
+          if (songs.some((s) => s.id === song.id) || isDiscoverSong(song)) {
+            handleSelectOwnSong(song);
+          } else if (isFriendSongLog(song)) {
+            handleSelectFriendSong(song);
           }
         }}
         onClose={() => {
@@ -1810,7 +1933,69 @@ export function SongList({
       {/* Modals */}
       <SongDetailModal
         song={activeSelectedSong}
-        readOnly={readOnly}
+        variant={activeSelectedDiscoverSong ? "discover" : "full"}
+        readOnly={isDetailReadOnly}
+        author={activeSelectedFriendSong?.author ?? null}
+        groupSongs={
+          selectedFriendGroup.length > 1 ? selectedFriendGroup : undefined
+        }
+        onSelectGroupSong={(nextSong) => setSelectedSong(nextSong)}
+        reaction={
+          activeSelectedFriendSong
+            ? (() => {
+                const entry = activeSelectedFriendSong.reactions.find(
+                  (r) => r.emoji === "🎧"
+                );
+                return {
+                  count: entry?.count ?? 0,
+                  reactedByMe: entry?.reactedByMe ?? false,
+                };
+              })()
+            : null
+        }
+        onToggleReaction={
+          activeSelectedFriendSong ? handleToggleDetailReaction : undefined
+        }
+        onAddToMyLog={
+          activeSelectedFriendSong
+            ? async (song) => {
+                const sourceName =
+                  activeSelectedFriendSong.author.display_name ||
+                  activeSelectedFriendSong.author.username;
+                await handleQuickAddRecommended({
+                  listened_date: todayIso,
+                  title: song.title,
+                  artist: song.artist,
+                  artwork_url: song.artwork_url,
+                  preview_url: song.preview_url,
+                  external_url: song.external_url,
+                  rating: null,
+                  tags: song.tags?.slice(0, 3) ?? [],
+                  memo: t("friends.fromFriendMemo", { name: sourceName }),
+                  bpm: null,
+                  musical_key: null,
+                  is_public: true,
+                });
+              }
+            : activeSelectedDiscoverSong && !readOnly
+              ? async (song) => {
+                  await handleQuickAddRecommended({
+                    listened_date: todayIso,
+                    title: song.title,
+                    artist: song.artist,
+                    artwork_url: song.artwork_url,
+                    preview_url: song.preview_url,
+                    external_url: song.external_url,
+                    rating: null,
+                    tags: song.tags ?? [],
+                    memo: null,
+                    bpm: null,
+                    musical_key: null,
+                    is_public: true,
+                  });
+                }
+              : undefined
+        }
         isCurrentTrack={
           Boolean(activeSelectedSong) && playingSongId === activeSelectedSong?.id
         }
@@ -1819,31 +2004,46 @@ export function SongList({
         audioDuration={audioPlayer.duration}
         audioIsMuted={audioPlayer.isMuted}
         audioError={audioPlayer.error}
-        onPlaySong={handleQuickPlay}
+        onPlaySong={(song) => {
+          if (isFriendSongLog(song)) {
+            handlePlayExternalSong(song);
+          } else {
+            handleQuickPlay(song);
+          }
+        }}
         onSeekAudio={audioPlayer.seek}
         onToggleMute={audioPlayer.toggleMute}
-        onClose={() => setSelectedSong(null)}
+        onClose={() => {
+          setSelectedSong(null);
+          setSelectedFriendGroup([]);
+        }}
         onEdit={(song) => {
           setSelectedSong(null);
+          setSelectedFriendGroup([]);
           setEditingSong(song);
           setIsFormOpen(true);
         }}
         onDelete={handleDeleteSong}
         onQuickEnrich={handleQuickEnrich}
-        onOpenShareCard={(song) => {
-          setSelectedSong(null);
-          setShareCard({
-            payload: {
-              mode: "single",
-              songs: [song],
-              title: song.title,
-              subtitle: song.artist ?? undefined,
-              dateLabel: song.listened_date,
-              username: activeProfile.username,
-            },
-            sharePath: `/share/${song.id}`,
-          });
-        }}
+        onOpenShareCard={
+          activeSelectedFriendSong
+            ? undefined
+            : (song) => {
+                setSelectedSong(null);
+                setSelectedFriendGroup([]);
+                setShareCard({
+                  payload: {
+                    mode: "single",
+                    songs: [song],
+                    title: song.title,
+                    subtitle: song.artist ?? undefined,
+                    dateLabel: song.listened_date,
+                    username: activeProfile.username,
+                  },
+                  sharePath: `/share/${song.id}`,
+                });
+              }
+        }
       />
 
       <LiquidCalendarModal

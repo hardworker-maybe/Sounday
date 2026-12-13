@@ -21,6 +21,7 @@ interface RecommendationsSectionProps {
   readOnly: boolean;
   playingSongId: string | null;
   isAudioPlaying: boolean;
+  onSelectSong?: (song: SongLog) => void;
   onPlayExternalSong: (song: SongLog, queue?: SongLog[]) => void;
   onAddSong: (input: SongLogInput) => Promise<void> | void;
 }
@@ -54,6 +55,7 @@ export function RecommendationsSection({
   readOnly,
   playingSongId,
   isAudioPlaying,
+  onSelectSong,
   onPlayExternalSong,
   onAddSong,
 }: RecommendationsSectionProps) {
@@ -219,14 +221,28 @@ export function RecommendationsSection({
             return (
               <div
                 key={track.trackId}
-                className={`liquid-card flex items-center gap-3 rounded-[20px] p-2.5 pr-3 ${
+                role="button"
+                tabIndex={0}
+                onClick={() =>
+                  onSelectSong?.(recommendedTrackToSongLog(track, todayIso))
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelectSong?.(recommendedTrackToSongLog(track, todayIso));
+                  }
+                }}
+                className={`liquid-card flex items-center gap-3 rounded-[20px] p-2.5 pr-3 text-left transition hover:bg-white/[0.11] active:scale-[0.99] cursor-pointer focus:outline-none ${
                   isPlaying ? "ring-1 ring-rose-400/70" : ""
                 }`}
               >
                 {/* Artwork + 30s Preview Toggle */}
                 <button
                   type="button"
-                  onClick={() => handleTogglePreview(track)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleTogglePreview(track);
+                  }}
                   disabled={!track.previewUrl}
                   aria-label={
                     isPlaying
@@ -293,7 +309,10 @@ export function RecommendationsSection({
                 {!readOnly && (
                   <button
                     type="button"
-                    onClick={() => handleQuickAdd(track)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleQuickAdd(track);
+                    }}
                     disabled={isAdded || isSaving}
                     title={
                       isAdded

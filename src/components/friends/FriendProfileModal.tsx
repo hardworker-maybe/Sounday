@@ -23,6 +23,7 @@ import { ExternalMusicLinks } from "@/components/songs/ExternalMusicLinks";
 
 interface FriendProfileModalProps {
   isOpen: boolean;
+  suspendEscape?: boolean;
   friendshipId: string | null;
   friend: Profile | null;
   latestSong: FriendSongLog | null;
@@ -31,6 +32,7 @@ interface FriendProfileModalProps {
   playingSongId: string | null;
   isAudioPlaying: boolean;
   onClose: () => void;
+  onSelectSong?: (song: FriendSongLog) => void;
   onPlaySong: (song: SongLog) => void;
   onAddToLog: (song: {
     title: string;
@@ -75,6 +77,7 @@ function favoriteToPlayableSong(
 
 export function FriendProfileModal({
   isOpen,
+  suspendEscape = false,
   friendshipId,
   friend,
   latestSong,
@@ -83,6 +86,7 @@ export function FriendProfileModal({
   playingSongId,
   isAudioPlaying,
   onClose,
+  onSelectSong,
   onPlaySong,
   onAddToLog,
   onOpenRecommend,
@@ -99,12 +103,16 @@ export function FriendProfileModal({
       setConfirmingRemove(false);
       setShowAllSync(false);
     });
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || suspendEscape) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, suspendEscape, onClose]);
 
   if (!isOpen || !friend || !friendshipId) return null;
 
@@ -237,11 +245,23 @@ export function FriendProfileModal({
                   return (
                     <div
                       key={entry.id}
-                      className="flex items-center gap-2.5 rounded-xl bg-white/[0.05] p-2"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => onSelectSong?.(entry.friendSong)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onSelectSong?.(entry.friendSong);
+                        }
+                      }}
+                      className="flex items-center gap-2.5 rounded-xl bg-white/[0.05] p-2 text-left transition hover:bg-white/[0.1] active:scale-[0.99] cursor-pointer focus:outline-none"
                     >
                       <button
                         type="button"
-                        onClick={() => onPlaySong(entry.friendSong)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onPlaySong(entry.friendSong);
+                        }}
                         aria-label={
                           isPlayingEntry ? t("common.pause") : t("common.preview")
                         }
