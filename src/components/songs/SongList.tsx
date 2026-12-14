@@ -46,9 +46,22 @@ import {
   updateSongAction,
 } from "@/lib/actions/songs";
 import {
+  getFriendsOverviewAction,
   toggleSongReactionAction,
   updateFavoriteSongAction,
 } from "@/lib/actions/friends";
+import { buildDemoFriendsData } from "@/data/demoFriends";
+import { MusicQuizModal } from "@/components/quiz/MusicQuizModal";
+import { ThemedQuizFab } from "@/components/quiz/ThemedQuizFab";
+import {
+  getPlayableUniqueSongs,
+  loadDailyQuizHistory,
+  makeDailyQuizKey,
+  saveDailyQuizAnswer,
+  type DailyQuizAnswer,
+  type DailyQuizHistoryMap,
+  type QuizMode,
+} from "@/lib/musicQuiz";
 import { createClient } from "@/lib/supabase/client";
 import { exportSongsToExcel, parseExcelSongs } from "@/lib/excel";
 import { AccountMenuModal, ProfileAvatar } from "./AccountMenuModal";
@@ -209,6 +222,15 @@ export function SongList({
   const [isThemeStudioOpen, setIsThemeStudioOpen] = useState(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [isFavoritePickerOpen, setIsFavoritePickerOpen] = useState(false);
+  const [quizModalMode, setQuizModalMode] = useState<QuizMode | null>(null);
+  const [dailyQuizHistory, setDailyQuizHistory] =
+    useState<DailyQuizHistoryMap>({});
+  const [friendsQuizData, setFriendsQuizData] = useState<{
+    friends: Profile[];
+    friendSongs: FriendSongLog[];
+  }>({ friends: [], friendSongs: [] });
+  const [hasLoadedFriendsQuizData, setHasLoadedFriendsQuizData] =
+    useState(false);
   const [shareCard, setShareCard] = useState<{
     payload: ShareCardPayload;
     sharePath?: string;
@@ -223,6 +245,25 @@ export function SongList({
       setCurrentProfile(profile);
     }
   }, [profile]);
+
+  // Load daily quiz history from localStorage for the active profile
+  useEffect(() => {
+    queueMicrotask(() => {
+      setDailyQuizHistory(loadDailyQuizHistory(activeProfile.id));
+    });
+  }, [activeProfile.id]);
+
+  const handleSaveDailyQuizAnswer = useCallback(
+    (answer: DailyQuizAnswer) => {
+      setDailyQuizHistory(saveDailyQuizAnswer(activeProfile.id, answer));
+    },
+    [activeProfile.id]
+  );
+
+  const playableTitleSongCount = useMemo(
+    () => getPlayableUniqueSongs(songs).length,
+    [songs]
+  );
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -944,6 +985,48 @@ export function SongList({
     if (!fav) return;
     await handleSaveFavoriteSong({ ...fav, use_as_avatar: useAsAvatar });
   };
+
+  const handleFriendsQuizDataChange = useCallback(
+    (payload: { friends: Profile[]; friendSongs: FriendSongLog[] }) => {
+      setFriendsQuizData(payload);
+      setHasLoadedFriendsQuizData(true);
+    },
+    []
+  );
+
+  const openQuizModal = useCallback(
+    (nextMode: QuizMode) => {
+      // Pause background mini-player so quiz preview audio never overlaps
+      setIsAudioPlaying(false);
+      setQuizModalMode(nextMode);
+
+      if (!readOnly && !hasLoadedFriendsQuizData) {
+        if (mode === "local") {
+          const demo = buildDemoFriendsData(activeProfile);
+          setFriendsQuizData({
+            friends: demo.friends.map((f) => f.friend),
+            friendSongs: demo.friendSongs,
+          });
+          setHasLoadedFriendsQuizData(true);
+        } else if (isSupabaseReady) {
+          getFriendsOverviewAction()
+            .then((res) => {
+              if (res.data) {
+                setFriendsQuizData({
+                  friends: res.data.friends.map((f) => f.friend),
+                  friendSongs: res.data.friendSongs,
+                });
+                setHasLoadedFriendsQuizData(true);
+              }
+            })
+            .catch(() => {
+              // ignore fetch failure
+            });
+        }
+      }
+    },
+    [readOnly, hasLoadedFriendsQuizData, mode, activeProfile, isSupabaseReady]
+  );
 
   const navItems: {
     id: NavSection;
@@ -1773,6 +1856,7 @@ export function SongList({
               onQuickAddSong={handleQuickAddRecommended}
               onShowToast={showToast}
               onBadgeCountChange={setFriendsBadgeCount}
+              onQuizDataChange={handleFriendsQuizDataChange}
             />
           )}
 
@@ -1878,6 +1962,69 @@ export function SongList({
           })}
         </nav>
       </div>
+
+      {/* ================================================================
+          QUIZ FLOATING ACTION BUTTON
+          - "day": Show today's title quiz only while unanswered (& playable)
+          - "insights": Always show today's title quiz (with done checkmark)
+          - "friends": Always show today's who-listened quiz (with done checkmark)
+          - Mobile (< lg): Bottom-left mirroring the "+" FAB
+          - PC (lg+): Right-aligned stacked neatly above the "+" FAB
+         ================================================================ */}
+      {(() => {
+        const isTitleQuizDoneToday = Boolean(
+          dailyQuizHistory[makeDailyQuizKey("title", todayIso)]
+        );
+        const showOnDay =
+          activeSection === "day" &&
+          !readOnly &&
+          !isTitleQuizDoneToday &&
+          playableTitleSongCount >= 4;
+        const showOnInsights = activeSection === "insights";
+        const showOnFriends = activeSection === "friends" && !readOnly;
+
+        if (!showOnDay && !showOnInsights && !showOnFriends) {
+          return null;
+        }
+
+        const fabMode: QuizMode = showOnFriends ? "who" : "title";
+        const isTodayDone = Boolean(
+          dailyQuizHistory[makeDailyQuizKey(fabMode, todayIso)]
+        );
+        const positionClassName = playingSong
+          ? readOnly
+            ? "bottom-[calc(env(safe-area-inset-bottom)+142px)] lg:bottom-22"
+            : "bottom-[calc(env(safe-area-inset-bottom)+142px)] lg:bottom-[158px]"
+          : readOnly
+            ? "bottom-[calc(env(safe-area-inset-bottom)+78px)] lg:bottom-6"
+            : "bottom-[calc(env(safe-area-inset-bottom)+78px)] lg:bottom-[94px]";
+
+        return (
+          <ThemedQuizFab
+            themeId={theme.id}
+            mode={fabMode}
+            label={
+              fabMode === "who"
+                ? t("quiz.fabWhoQuiz")
+                : t("quiz.fabTitleQuiz")
+            }
+            badgeText={t("quiz.fabMiniBadge")}
+            ariaLabel={
+              fabMode === "who"
+                ? t("quiz.fabWhoAria")
+                : t("quiz.fabTitleAria")
+            }
+            titleText={
+              fabMode === "who"
+                ? t("quiz.whoModeName")
+                : t("quiz.titleModeName")
+            }
+            isDone={isTodayDone}
+            positionClassName={positionClassName}
+            onClick={() => openQuizModal(fabMode)}
+          />
+        );
+      })()}
 
       {/* ================================================================
           UNIFIED FLOATING ACTION BUTTON (Above Mobile Dock / Bottom-Right PC)
@@ -2115,6 +2262,19 @@ export function SongList({
         payload={shareCard?.payload ?? null}
         sharePath={shareCard?.sharePath}
         onClose={() => setShareCard(null)}
+      />
+
+      <MusicQuizModal
+        isOpen={quizModalMode !== null}
+        mode={quizModalMode ?? "title"}
+        todayIso={todayIso}
+        mySongs={songs}
+        currentProfile={activeProfile}
+        friends={friendsQuizData.friends}
+        friendSongs={friendsQuizData.friendSongs}
+        history={dailyQuizHistory}
+        onSaveAnswer={handleSaveDailyQuizAnswer}
+        onClose={() => setQuizModalMode(null)}
       />
 
       {!readOnly && (

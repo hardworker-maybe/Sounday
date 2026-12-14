@@ -60,6 +60,7 @@ import { RecommendSongModal } from "./RecommendSongModal";
 import {
   ReceivedRecommendationsModal,
   recToPlayableSong,
+  type RecommendationModalTab,
 } from "./ReceivedRecommendationsModal";
 import { FriendProfileModal } from "./FriendProfileModal";
 import { SyncShareCardModal } from "./SyncShareCardModal";
@@ -88,6 +89,10 @@ interface FriendsViewProps {
   onQuickAddSong: (input: SongLogInput) => Promise<void> | void;
   onShowToast: (msg: string) => void;
   onBadgeCountChange?: (count: number) => void;
+  onQuizDataChange?: (payload: {
+    friends: Profile[];
+    friendSongs: FriendSongLog[];
+  }) => void;
 }
 
 function formatJapaneseDate(isoDate: string): string {
@@ -127,6 +132,7 @@ export function FriendsView({
   onQuickAddSong,
   onShowToast,
   onBadgeCountChange,
+  onQuizDataChange,
 }: FriendsViewProps) {
   const { locale, t } = useI18n();
   const formatDayLabel = useCallback(
@@ -169,6 +175,8 @@ export function FriendsView({
 
   const [isRecModalOpen, setIsRecModalOpen] = useState(false);
   const [isReceivedModalOpen, setIsReceivedModalOpen] = useState(false);
+  const [receivedModalTab, setReceivedModalTab] =
+    useState<RecommendationModalTab>("received");
   const [receivedModalFriendId, setReceivedModalFriendId] = useState<
     string | null
   >(null);
@@ -228,6 +236,13 @@ export function FriendsView({
   useEffect(() => {
     onBadgeCountChange?.(totalBadge);
   }, [totalBadge, onBadgeCountChange]);
+
+  useEffect(() => {
+    onQuizDataChange?.({
+      friends: data.friends.map((f) => f.friend),
+      friendSongs: data.friendSongs,
+    });
+  }, [data.friends, data.friendSongs, onQuizDataChange]);
 
   // Lazily enrich demo songs' artwork/preview in local mode
   useEffect(() => {
@@ -1364,9 +1379,14 @@ export function FriendsView({
                     const recsFromFriend = data.receivedRecommendations.filter(
                       (r) => r.sender_id === f.id
                     );
+                    const sentToFriend = data.sentRecommendations.filter(
+                      (r) => r.recipient_id === f.id
+                    );
                     const unreadFromFriend = recsFromFriend.filter(
                       (r) => !r.is_read
                     ).length;
+                    const hasRecHistory =
+                      recsFromFriend.length > 0 || sentToFriend.length > 0;
 
                     return (
                       <div
@@ -1402,35 +1422,37 @@ export function FriendsView({
                           </div>
                         </button>
 
-                        {/* Option A: 🎁 = received from this friend, ✈️ = send 1 song/day */}
+                        {/* Option A: 🎁 = received/sent history, ✈️ = send 1 song/day (or view today's sent) */}
                         <div className="flex shrink-0 items-center gap-1.5">
-                          {recsFromFriend.length > 0 && (
+                          {hasRecHistory && (
                             <button
                               type="button"
                               onClick={() => {
                                 setReceivedModalFriendId(f.id);
+                                setReceivedModalTab(
+                                  recsFromFriend.length === 0 &&
+                                    sentToFriend.length > 0
+                                    ? "sent"
+                                    : "received"
+                                );
                                 setIsReceivedModalOpen(true);
                               }}
-                              title={t("friends.viewReceivedTitle", { name })}
-                              aria-label={t("friends.viewReceivedTitle", {
+                              title={t("friends.viewHistoryTitle", { name })}
+                              aria-label={t("friends.viewHistoryTitle", {
                                 name,
                               })}
                               className={`relative rounded-full p-2 transition cursor-pointer ${
                                 unreadFromFriend > 0
                                   ? "bg-rose-500/25 text-rose-200 ring-1 ring-rose-400/50 hover:bg-rose-500/35"
-                                  : "bg-white/12 text-rose-200 hover:bg-white/22"
+                                  : "bg-white/10 text-white/70 hover:bg-white/20 hover:text-white"
                               }`}
                             >
                               <Gift className="h-3.5 w-3.5" />
-                              <span
-                                className={`absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white tabular-nums ${
-                                  unreadFromFriend > 0
-                                    ? "bg-rose-500"
-                                    : "bg-white/30"
-                                }`}
-                              >
-                                {recsFromFriend.length}
-                              </span>
+                              {unreadFromFriend > 0 && (
+                                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white tabular-nums">
+                                  {unreadFromFriend}
+                                </span>
+                              )}
                             </button>
                           )}
 
@@ -1442,7 +1464,9 @@ export function FriendsView({
                                 type="button"
                                 onClick={() => {
                                   if (sentTodayToFriend) {
-                                    onShowToast(t("friends.toastDailyLimit"));
+                                    setReceivedModalFriendId(f.id);
+                                    setReceivedModalTab("sent");
+                                    setIsReceivedModalOpen(true);
                                     return;
                                   }
                                   setRecTargetFriendId(f.id);
@@ -1450,13 +1474,17 @@ export function FriendsView({
                                 }}
                                 title={
                                   sentTodayToFriend
-                                    ? t("friends.sentTodayLimitTitle")
+                                    ? t("friends.sentTodayViewTitle")
                                     : t("friends.sendRecTitle")
                                 }
-                                aria-label={t("friends.sendRecAria")}
+                                aria-label={
+                                  sentTodayToFriend
+                                    ? t("friends.sentTodayViewTitle")
+                                    : t("friends.sendRecAria")
+                                }
                                 className={`rounded-full p-2 transition cursor-pointer ${
                                   sentTodayToFriend
-                                    ? "bg-white/6 text-white/30"
+                                    ? "bg-white/6 text-white/40 hover:bg-white/12 hover:text-white/70"
                                     : "bg-white/12 text-white/85 hover:bg-white/22"
                                 }`}
                               >
@@ -1486,9 +1514,11 @@ export function FriendsView({
 
       <ReceivedRecommendationsModal
         isOpen={isReceivedModalOpen}
+        activeTab={receivedModalTab}
+        onTabChange={setReceivedModalTab}
         titleLabel={
           receivedModalFriendId
-            ? t("friends.receivedFromTitle", {
+            ? t("friends.historyWithTitle", {
                 name:
                   data.friends.find((f) => f.friend.id === receivedModalFriendId)
                     ?.friend.display_name ||
@@ -1496,7 +1526,7 @@ export function FriendsView({
                     ?.friend.username ||
                   t("common.friendFallback"),
               })
-            : t("friends.receivedDefaultTitle")
+            : t("friends.historyDefaultTitle")
         }
         recommendations={
           receivedModalFriendId
@@ -1505,6 +1535,14 @@ export function FriendsView({
               )
             : data.receivedRecommendations
         }
+        sentRecommendations={
+          receivedModalFriendId
+            ? data.sentRecommendations.filter(
+                (r) => r.recipient_id === receivedModalFriendId
+              )
+            : data.sentRecommendations
+        }
+        todayIso={todayIso}
         playingSongId={playingSongId}
         isAudioPlaying={isAudioPlaying}
         onClose={() => {
@@ -1555,7 +1593,9 @@ export function FriendsView({
             }
             onOpenRecommend={(friendId) => {
               if (sentTodayRecipientIds.has(friendId)) {
-                onShowToast(t("friends.toastDailyLimit"));
+                setReceivedModalFriendId(friendId);
+                setReceivedModalTab("sent");
+                setIsReceivedModalOpen(true);
                 return;
               }
               setRecTargetFriendId(friendId);
