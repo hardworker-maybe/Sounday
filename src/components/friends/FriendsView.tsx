@@ -89,6 +89,8 @@ interface FriendsViewProps {
     friends: Profile[];
     friendSongs: FriendSongLog[];
   }) => void;
+  initialOpenGifts?: boolean;
+  onInitialOpenGiftsHandled?: () => void;
 }
 
 function formatJapaneseDate(isoDate: string): string {
@@ -129,6 +131,8 @@ export function FriendsView({
   onShowToast,
   onBadgeCountChange,
   onQuizDataChange,
+  initialOpenGifts = false,
+  onInitialOpenGiftsHandled,
 }: FriendsViewProps) {
   const { locale, t } = useI18n();
   const formatDayLabel = useCallback(
@@ -190,6 +194,16 @@ export function FriendsView({
     string | null
   >(null);
   const [recTargetMember, setRecTargetMember] = useState<Profile | null>(null);
+
+  useEffect(() => {
+    if (!initialOpenGifts) return;
+    queueMicrotask(() => {
+      setReceivedModalFriendId(null);
+      setReceivedModalTab("received");
+      setIsReceivedModalOpen(true);
+      onInitialOpenGiftsHandled?.();
+    });
+  }, [initialOpenGifts, onInitialOpenGiftsHandled]);
   const [resolvingPreviewId, setResolvingPreviewId] = useState<string | null>(
     null
   );

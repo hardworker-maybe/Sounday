@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  Bell,
   Check,
   Cloud,
   Copy,
@@ -24,12 +25,13 @@ import {
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
+import { NotificationSettingsPanel } from "@/components/pwa/NotificationSettingsPanel";
 import type { Profile } from "@/types/song";
 import { getInvitePassphraseAction } from "@/lib/actions/auth";
 import { updateProfileAction } from "@/lib/actions/songs";
 import { createClient } from "@/lib/supabase/client";
 
-type ModalView = "menu" | "edit" | "link" | "signout";
+type ModalView = "menu" | "edit" | "link" | "signout" | "notifications";
 
 interface AccountMenuModalProps {
   isOpen: boolean;
@@ -283,7 +285,9 @@ export function AccountMenuModal({
         ? t("account.titleLink")
         : view === "signout"
           ? t("account.titleSignout")
-          : t("account.titleMenu");
+          : view === "notifications"
+            ? t("account.titleNotifications")
+            : t("account.titleMenu");
 
   return (
     <div
@@ -473,6 +477,17 @@ export function AccountMenuModal({
                   /u/{profile.username}
                 </span>
               </Link>
+
+              <button
+                type="button"
+                onClick={() => setView("notifications")}
+                className="flex w-full items-center justify-between gap-2 rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Bell className="h-4 w-4 text-amber-300" />
+                  {t("account.notificationsMenu")}
+                </span>
+              </button>
 
               <button
                 type="button"
@@ -730,6 +745,10 @@ export function AccountMenuModal({
               </button>
             </div>
           </div>
+        )}
+        {/* VIEW 5: NOTIFICATIONS */}
+        {view === "notifications" && (
+          <NotificationSettingsPanel mode={mode} />
         )}
       </div>
     </div>

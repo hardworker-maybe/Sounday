@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getServerI18n } from "@/lib/i18n/server";
+import { sendGiftPushNotification } from "@/lib/push";
 import type { FavoriteSong, Profile, SongLog } from "@/types/song";
 import {
   REACTION_OPTIONS,
@@ -443,6 +444,27 @@ export async function sendRecommendationAction(
       { user_id: user.id, friend_id: input.recipient_id },
       { onConflict: "user_id,friend_id", ignoreDuplicates: true }
     );
+
+  // Best-effort Web Push notification to recipient (never blocks gift delivery)
+  try {
+    const { data: senderProfile } = await supabase
+      .from("profiles")
+      .select("display_name, username")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const senderName =
+      senderProfile?.display_name || senderProfile?.username || "Sounday";
+
+    await sendGiftPushNotification({
+      recipientId: input.recipient_id,
+      senderName,
+      songTitle: input.title.trim(),
+      artist: input.artist?.trim() || null,
+    });
+  } catch (pushErr) {
+    console.warn("Gift push notification skipped:", pushErr);
+  }
 
   revalidatePath("/");
   return { success: true };

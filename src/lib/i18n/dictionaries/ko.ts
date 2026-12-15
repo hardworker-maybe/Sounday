@@ -71,6 +71,30 @@ export const ko: Messages = {
     iosTitle: "앱처럼 사용하기",
     iosInstruction: '아래 공유 버튼 → "홈 화면에 추가"를 탭하세요',
   },
+  notifications: {
+    localModeNote: "푸시 알림을 사용하려면 클라우드 계정으로 로그인해 주세요.",
+    devicePushTitle: "이 기기에서 푸시 알림 받기",
+    devicePushOn: "알림을 받을 수 있는 상태예요",
+    devicePushOff: "켜면 곡 선물과 매일 기록 리마인더를 받을 수 있어요",
+    iosHomeScreenHint:
+      "iPhone / iPad에서는 '홈 화면에 추가'한 앱에서 열어야 푸시 알림을 켤 수 있어요.",
+    unsupportedBrowser: "이 브라우저는 푸시 알림을 지원하지 않습니다.",
+    permissionDenied:
+      "브라우저 또는 기기 설정에서 알림이 차단되어 있어요. 설정에서 허용해 주세요.",
+    notConfigured: "서버의 푸시 알림 키(VAPID)가 설정되지 않았습니다.",
+    migrationRequired:
+      "알림 테이블(006_push_notifications.sql) 적용이 필요합니다.",
+    subscribeFailed: "푸시 알림 등록에 실패했습니다.",
+    enabledToast: "푸시 알림을 켰어요!",
+    disabledToast: "이 기기의 푸시 알림을 껐어요.",
+    giftTitle: "곡 선물 수신 알림",
+    giftDesc: "멤버에게 곡 선물이 도착하면 바로 알려드려요",
+    dailyTitle: "매일 기록 리마인더",
+    dailyDesc: "오늘 아직 기록하지 않은 날에만 지정한 시간에 알려드려요",
+    reminderTimeLabel: "알림 시간",
+    sendTestButton: "테스트 알림 보내기",
+    testSent: "테스트 알림을 보냈어요! 잠시 후 도착합니다.",
+  },
   offline: {
     title: "오프라인 상태예요",
     description:
@@ -133,6 +157,8 @@ export const ko: Messages = {
     titleEdit: "프로필 편집",
     titleLink: "이메일 계정 연동",
     titleSignout: "로그아웃 확인",
+    titleNotifications: "푸시 알림 설정",
+    notificationsMenu: "푸시 알림 설정",
     localMode: "로컬 모드",
     guestMode: "게스트 이용 중",
     cloudSyncConnected: "클라우드 동기화 중",
