@@ -46,11 +46,32 @@ import {
   updateSongAction,
 } from "@/lib/actions/songs";
 import {
+  getFriendsOverviewAction,
   toggleSongReactionAction,
   updateFavoriteSongAction,
 } from "@/lib/actions/friends";
+import { buildDemoFriendsData } from "@/data/demoFriends";
+import { MusicQuizModal } from "@/components/quiz/MusicQuizModal";
+import { ThemedQuizFab } from "@/components/quiz/ThemedQuizFab";
+import {
+  getPlayableUniqueSongs,
+  loadDailyQuizHistory,
+  makeDailyQuizKey,
+  saveDailyQuizAnswer,
+  type DailyQuizAnswer,
+  type DailyQuizHistoryMap,
+  type QuizMode,
+} from "@/lib/musicQuiz";
 import { createClient } from "@/lib/supabase/client";
 import { exportSongsToExcel, parseExcelSongs } from "@/lib/excel";
+import {
+  buildTrackCountMap,
+  findSameDayDuplicate,
+  findTrackHistory,
+  getLatestRatedFavorites,
+  getSongTrackKey,
+  groupSongsByTrack,
+} from "@/lib/songTrack";
 import { AccountMenuModal, ProfileAvatar } from "./AccountMenuModal";
 import { SongCard } from "./SongCard";
 import { SongDetailModal } from "./SongDetailModal";
@@ -209,6 +230,15 @@ export function SongList({
   const [isThemeStudioOpen, setIsThemeStudioOpen] = useState(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [isFavoritePickerOpen, setIsFavoritePickerOpen] = useState(false);
+  const [quizModalMode, setQuizModalMode] = useState<QuizMode | null>(null);
+  const [dailyQuizHistory, setDailyQuizHistory] =
+    useState<DailyQuizHistoryMap>({});
+  const [friendsQuizData, setFriendsQuizData] = useState<{
+    friends: Profile[];
+    friendSongs: FriendSongLog[];
+  }>({ friends: [], friendSongs: [] });
+  const [hasLoadedFriendsQuizData, setHasLoadedFriendsQuizData] =
+    useState(false);
   const [shareCard, setShareCard] = useState<{
     payload: ShareCardPayload;
     sharePath?: string;
@@ -216,13 +246,88 @@ export function SongList({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const activeProfile = currentProfile;
-  const todayIso = useMemo(() => getTodayIso(), []);
+  const [todayIso, setTodayIso] = useState<string>(() => getTodayIso());
+  const prevTodayIsoRef = useRef<string>(todayIso);
+
+  // Keep todayIso in sync across SSR UTC vs local TZ hydration,
+  // midnight rollovers, and PWA / tab foreground resumes.
+  useEffect(() => {
+    let midnightTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const syncToday = () => {
+      const freshToday = getTodayIso();
+      if (freshToday !== prevTodayIsoRef.current) {
+        const previousToday = prevTodayIsoRef.current;
+        prevTodayIsoRef.current = freshToday;
+        setTodayIso(freshToday);
+        setSpotlightDate((current) =>
+          !current || current === previousToday ? freshToday : current
+        );
+      }
+    };
+
+    const scheduleMidnightSync = () => {
+      if (midnightTimer) clearTimeout(midnightTimer);
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        1
+      );
+      const delayMs = Math.max(1000, nextMidnight.getTime() - now.getTime());
+      midnightTimer = setTimeout(() => {
+        syncToday();
+        scheduleMidnightSync();
+      }, delayMs);
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "hidden") return;
+      syncToday();
+      scheduleMidnightSync();
+    };
+
+    queueMicrotask(syncToday);
+    scheduleMidnightSync();
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    return () => {
+      if (midnightTimer) clearTimeout(midnightTimer);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    };
+  }, []);
 
   useEffect(() => {
     if (profile) {
-      setCurrentProfile(profile);
+      queueMicrotask(() => {
+        setCurrentProfile(profile);
+      });
     }
   }, [profile]);
+
+  // Load daily quiz history from localStorage for the active profile
+  useEffect(() => {
+    queueMicrotask(() => {
+      setDailyQuizHistory(loadDailyQuizHistory(activeProfile.id));
+    });
+  }, [activeProfile.id]);
+
+  const handleSaveDailyQuizAnswer = useCallback(
+    (answer: DailyQuizAnswer) => {
+      setDailyQuizHistory(saveDailyQuizAnswer(activeProfile.id, answer));
+    },
+    [activeProfile.id]
+  );
+
+  const playableTitleSongCount = useMemo(
+    () => getPlayableUniqueSongs(songs).length,
+    [songs]
+  );
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -315,11 +420,15 @@ export function SongList({
     return found ? found[1] : [];
   }, [allDatesGrouped, activeSpotlightDate]);
 
-  // Previous (older) and Next (newer, including today) dates for < > arrows
+  // Previous (older, including today when viewing a future date) and Next (newer, including today) dates for < > arrows
   const prevRecordedDate = useMemo(() => {
-    const older = allDatesGrouped.find(([d]) => d < activeSpotlightDate);
-    return older ? older[0] : null;
-  }, [allDatesGrouped, activeSpotlightDate]);
+    const candidates = new Set<string>(allDatesGrouped.map(([d]) => d));
+    candidates.add(todayIso);
+    const older = Array.from(candidates)
+      .sort((a, b) => b.localeCompare(a))
+      .find((d) => d < activeSpotlightDate);
+    return older ?? null;
+  }, [allDatesGrouped, activeSpotlightDate, todayIso]);
 
   const nextRecordedDate = useMemo(() => {
     const candidates = new Set<string>(allDatesGrouped.map(([d]) => d));
@@ -354,10 +463,14 @@ export function SongList({
       .map(([tag]) => tag);
   }, [songs]);
 
-  const favoritesCount = useMemo(
-    () => songs.filter((s) => (s.rating ?? 0) >= 4).length,
+  const trackCountMap = useMemo(() => buildTrackCountMap(songs), [songs]);
+
+  const latestFavoriteSongs = useMemo(
+    () => getLatestRatedFavorites(songs).all.map((e) => e.song),
     [songs]
   );
+
+  const favoritesCount = latestFavoriteSongs.length;
 
   // Period-filtered songs
   const monthSongs = useMemo(
@@ -412,6 +525,11 @@ export function SongList({
     return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
   }, [filteredSongs]);
 
+  const galleryTracks = useMemo(
+    () => groupSongsByTrack(filteredSongs),
+    [filteredSongs]
+  );
+
   const missingArtworkCount = useMemo(
     () => songs.filter((s) => !s.artwork_url).length,
     [songs]
@@ -428,16 +546,19 @@ export function SongList({
       activeSection === "day"
         ? activeSpotlightSongs
         : activeSection === "favorites"
-        ? songs
-            .filter((s) => (s.rating ?? 0) >= 4)
-            .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+        ? latestFavoriteSongs
+        : activeSection === "library" && viewMode === "gallery"
+        ? galleryTracks.map((g) => g.representative)
         : filteredSongs;
     const withPreview = source.filter((s) => Boolean(s.preview_url));
     if (withPreview.length > 0) return withPreview;
     return songs.filter((s) => Boolean(s.preview_url));
   }, [
     activeSection,
+    viewMode,
     activeSpotlightSongs,
+    latestFavoriteSongs,
+    galleryTracks,
     filteredSongs,
     songs,
     externalQueue,
@@ -473,7 +594,13 @@ export function SongList({
         setIsAudioPlaying(true);
       }
     },
-    [playingSongId]
+    [
+      playingSongId,
+      setIsAudioPlaying,
+      setExternalPlayingSong,
+      setExternalQueue,
+      setPlayingSongId,
+    ]
   );
 
   const handlePlayExternalSong = useCallback(
@@ -488,7 +615,13 @@ export function SongList({
         setIsAudioPlaying(true);
       }
     },
-    [playingSongId]
+    [
+      playingSongId,
+      setIsAudioPlaying,
+      setExternalPlayingSong,
+      setExternalQueue,
+      setPlayingSongId,
+    ]
   );
 
   const handlePrevTrack = useCallback(() => {
@@ -498,7 +631,14 @@ export function SongList({
       if (externalPlayingSong) setExternalPlayingSong(target);
       setIsAudioPlaying(true);
     }
-  }, [playingIndex, playableQueue, externalPlayingSong]);
+  }, [
+    playingIndex,
+    playableQueue,
+    externalPlayingSong,
+    setPlayingSongId,
+    setExternalPlayingSong,
+    setIsAudioPlaying,
+  ]);
 
   const handleNextTrack = useCallback(() => {
     if (playingIndex >= 0 && playingIndex < playableQueue.length - 1) {
@@ -507,7 +647,14 @@ export function SongList({
       if (externalPlayingSong) setExternalPlayingSong(target);
       setIsAudioPlaying(true);
     }
-  }, [playingIndex, playableQueue, externalPlayingSong]);
+  }, [
+    playingIndex,
+    playableQueue,
+    externalPlayingSong,
+    setPlayingSongId,
+    setExternalPlayingSong,
+    setIsAudioPlaying,
+  ]);
 
   const unifiedAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioPlayer = useUnifiedAudioPlayer({
@@ -534,6 +681,44 @@ export function SongList({
     readOnly ||
     Boolean(activeSelectedFriendSong) ||
     Boolean(activeSelectedDiscoverSong);
+
+  const selectedOwnHistory = useMemo(() => {
+    if (
+      !activeSelectedSong ||
+      activeSelectedFriendSong ||
+      activeSelectedDiscoverSong
+    ) {
+      return [];
+    }
+    return findTrackHistory(songs, activeSelectedSong);
+  }, [
+    activeSelectedSong,
+    activeSelectedFriendSong,
+    activeSelectedDiscoverSong,
+    songs,
+  ]);
+
+  const isSelectedAlreadyLoggedToday = useMemo(() => {
+    if (
+      !activeSelectedSong ||
+      (!activeSelectedFriendSong && !activeSelectedDiscoverSong)
+    ) {
+      return false;
+    }
+    return Boolean(
+      findSameDayDuplicate(songs, {
+        listened_date: todayIso,
+        title: activeSelectedSong.title,
+        artist: activeSelectedSong.artist,
+      })
+    );
+  }, [
+    activeSelectedSong,
+    activeSelectedFriendSong,
+    activeSelectedDiscoverSong,
+    songs,
+    todayIso,
+  ]);
 
   const handleSelectOwnSong = (song: SongLog) => {
     setSelectedFriendGroup([]);
@@ -619,6 +804,10 @@ export function SongList({
 
   // CRUD handlers
   const handleSaveSong = async (input: SongLogInput, editingId?: string) => {
+    if (findSameDayDuplicate(songs, input, editingId)) {
+      throw new Error(t("errors.sameDayDuplicate"));
+    }
+
     if (mode === "supabase") {
       if (editingId) {
         const res = await updateSongAction(editingId, input);
@@ -665,6 +854,11 @@ export function SongList({
   };
 
   const handleQuickAddRecommended = async (input: SongLogInput) => {
+    if (findSameDayDuplicate(songs, input)) {
+      showToast(t("songs.toastAlreadyRecordedToday", { title: input.title }));
+      return;
+    }
+
     if (mode === "supabase") {
       const res = await createSongAction(input);
       if (res.error) {
@@ -779,14 +973,15 @@ export function SongList({
       }
 
       const existingKeys = new Set(
-        songs.map((s) => `${s.listened_date}::${s.title.trim().toLowerCase()}`)
+        songs.map((s) => `${s.listened_date}::${getSongTrackKey(s)}`)
       );
-      const fresh = imported.filter(
-        (item) =>
-          !existingKeys.has(
-            `${item.listened_date}::${item.title.trim().toLowerCase()}`
-          )
-      );
+      const fresh: SongLogInput[] = [];
+      for (const item of imported) {
+        const key = `${item.listened_date}::${getSongTrackKey(item)}`;
+        if (existingKeys.has(key)) continue;
+        existingKeys.add(key);
+        fresh.push(item);
+      }
 
       if (fresh.length === 0) {
         showToast(t("songs.toastAllAlreadyRegistered"));
@@ -898,6 +1093,13 @@ export function SongList({
   const handleSignOut = async () => {
     const supabase = createClient();
     if (!supabase) return;
+    if (isAnonymous && songs.length === 0) {
+      try {
+        await supabase.rpc("delete_my_empty_guest_account");
+      } catch {
+        // Ignore if migration 004 is not applied yet; continue signing out
+      }
+    }
     await supabase.auth.signOut();
     router.push("/login");
     router.refresh();
@@ -943,6 +1145,78 @@ export function SongList({
     const fav = activeProfile.favorite_song;
     if (!fav) return;
     await handleSaveFavoriteSong({ ...fav, use_as_avatar: useAsAvatar });
+  };
+
+  const handleFriendsQuizDataChange = useCallback(
+    (payload: { friends: Profile[]; friendSongs: FriendSongLog[] }) => {
+      setFriendsQuizData(payload);
+      setHasLoadedFriendsQuizData(true);
+    },
+    []
+  );
+
+  const openQuizModal = useCallback(
+    (nextMode: QuizMode) => {
+      // Pause background mini-player so quiz preview audio never overlaps
+      setIsAudioPlaying(false);
+      setQuizModalMode(nextMode);
+
+      if (!readOnly && !hasLoadedFriendsQuizData) {
+        const collectMembers = (
+          friendsList: { friend: Profile }[],
+          songsList: FriendSongLog[]
+        ): Profile[] => {
+          const map = new Map<string, Profile>();
+          for (const f of friendsList) map.set(f.friend.id, f.friend);
+          for (const s of songsList) {
+            if (!map.has(s.author.id)) map.set(s.author.id, s.author);
+          }
+          return Array.from(map.values());
+        };
+
+        if (mode === "local") {
+          const demo = buildDemoFriendsData(activeProfile);
+          setFriendsQuizData({
+            friends: collectMembers(demo.friends, demo.friendSongs),
+            friendSongs: demo.friendSongs,
+          });
+          setHasLoadedFriendsQuizData(true);
+        } else if (isSupabaseReady) {
+          getFriendsOverviewAction()
+            .then((res) => {
+              if (res.data) {
+                setFriendsQuizData({
+                  friends: collectMembers(
+                    res.data.friends,
+                    res.data.friendSongs
+                  ),
+                  friendSongs: res.data.friendSongs,
+                });
+                setHasLoadedFriendsQuizData(true);
+              }
+            })
+            .catch(() => {
+              // ignore fetch failure
+            });
+        }
+      }
+    },
+    [
+      readOnly,
+      hasLoadedFriendsQuizData,
+      mode,
+      activeProfile,
+      isSupabaseReady,
+      setIsAudioPlaying,
+      setQuizModalMode,
+    ]
+  );
+
+  const handleSelectNavSection = (section: NavSection) => {
+    if (section === "day" && activeSection === "day") {
+      setSpotlightDate(todayIso);
+    }
+    setActiveSection(section);
   };
 
   const navItems: {
@@ -1051,7 +1325,7 @@ export function SongList({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveSection(item.id)}
+                  onClick={() => handleSelectNavSection(item.id)}
                   className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
                     active
                       ? "liquid-pill-active"
@@ -1413,6 +1687,16 @@ export function SongList({
                     >
                       <ChevronRight className="h-4.5 w-4.5" />
                     </button>
+
+                    {activeSpotlightDate !== todayIso && (
+                      <button
+                        type="button"
+                        onClick={() => setSpotlightDate(todayIso)}
+                        className="liquid-pill shrink-0 whitespace-nowrap rounded-full px-2.5 py-2 text-xs font-semibold text-rose-200 transition active:scale-95 cursor-pointer sm:px-3"
+                      >
+                        {t("calendar.today")}
+                      </button>
+                    )}
                   </div>
 
                   {!readOnly && missingArtworkCount > 0 && (
@@ -1722,6 +2006,7 @@ export function SongList({
                             song={song}
                             viewMode="date"
                             indexInDay={idx}
+                            repeatCount={trackCountMap.get(getSongTrackKey(song))}
                             isCurrentlyPlaying={
                               playingSongId === song.id && isAudioPlaying
                             }
@@ -1736,13 +2021,15 @@ export function SongList({
               ) : (
                 <div className="liquid-glass rounded-[28px] p-4 sm:p-6">
                   <div className="grid grid-cols-2 gap-x-3.5 gap-y-5 sm:grid-cols-3 md:grid-cols-4">
-                    {filteredSongs.map((song) => (
+                    {galleryTracks.map((group) => (
                       <SongCard
-                        key={song.id}
-                        song={song}
+                        key={group.key}
+                        song={group.representative}
                         viewMode="gallery"
+                        repeatCount={group.count}
                         isCurrentlyPlaying={
-                          playingSongId === song.id && isAudioPlaying
+                          group.logs.some((l) => l.id === playingSongId) &&
+                          isAudioPlaying
                         }
                         onSelect={handleSelectOwnSong}
                         onQuickPlay={handleQuickPlay}
@@ -1773,6 +2060,7 @@ export function SongList({
               onQuickAddSong={handleQuickAddRecommended}
               onShowToast={showToast}
               onBadgeCountChange={setFriendsBadgeCount}
+              onQuizDataChange={handleFriendsQuizDataChange}
             />
           )}
 
@@ -1859,7 +2147,7 @@ export function SongList({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveSection(item.id)}
+                onClick={() => handleSelectNavSection(item.id)}
                 className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-bold transition active:scale-95 cursor-pointer ${
                   active
                     ? "liquid-pill-active"
@@ -1878,6 +2166,69 @@ export function SongList({
           })}
         </nav>
       </div>
+
+      {/* ================================================================
+          QUIZ FLOATING ACTION BUTTON
+          - "day": Show today's title quiz only while unanswered (& playable)
+          - "insights": Always show today's title quiz (with done checkmark)
+          - "friends": Always show today's who-listened quiz (with done checkmark)
+          - Mobile (< lg): Bottom-left mirroring the "+" FAB
+          - PC (lg+): Right-aligned stacked neatly above the "+" FAB
+         ================================================================ */}
+      {(() => {
+        const isTitleQuizDoneToday = Boolean(
+          dailyQuizHistory[makeDailyQuizKey("title", todayIso)]
+        );
+        const showOnDay =
+          activeSection === "day" &&
+          !readOnly &&
+          !isTitleQuizDoneToday &&
+          playableTitleSongCount >= 4;
+        const showOnInsights = activeSection === "insights";
+        const showOnFriends = activeSection === "friends" && !readOnly;
+
+        if (!showOnDay && !showOnInsights && !showOnFriends) {
+          return null;
+        }
+
+        const fabMode: QuizMode = showOnFriends ? "who" : "title";
+        const isTodayDone = Boolean(
+          dailyQuizHistory[makeDailyQuizKey(fabMode, todayIso)]
+        );
+        const positionClassName = playingSong
+          ? readOnly
+            ? "bottom-[calc(env(safe-area-inset-bottom)+142px)] lg:bottom-22"
+            : "bottom-[calc(env(safe-area-inset-bottom)+142px)] lg:bottom-[158px]"
+          : readOnly
+            ? "bottom-[calc(env(safe-area-inset-bottom)+78px)] lg:bottom-6"
+            : "bottom-[calc(env(safe-area-inset-bottom)+78px)] lg:bottom-[94px]";
+
+        return (
+          <ThemedQuizFab
+            themeId={theme.id}
+            mode={fabMode}
+            label={
+              fabMode === "who"
+                ? t("quiz.fabWhoQuiz")
+                : t("quiz.fabTitleQuiz")
+            }
+            badgeText={t("quiz.fabMiniBadge")}
+            ariaLabel={
+              fabMode === "who"
+                ? t("quiz.fabWhoAria")
+                : t("quiz.fabTitleAria")
+            }
+            titleText={
+              fabMode === "who"
+                ? t("quiz.whoModeName")
+                : t("quiz.titleModeName")
+            }
+            isDone={isTodayDone}
+            positionClassName={positionClassName}
+            onClick={() => openQuizModal(fabMode)}
+          />
+        );
+      })()}
 
       {/* ================================================================
           UNIFIED FLOATING ACTION BUTTON (Above Mobile Dock / Bottom-Right PC)
@@ -1940,6 +2291,11 @@ export function SongList({
           selectedFriendGroup.length > 1 ? selectedFriendGroup : undefined
         }
         onSelectGroupSong={(nextSong) => setSelectedSong(nextSong)}
+        historySongs={
+          selectedOwnHistory.length > 1 ? selectedOwnHistory : undefined
+        }
+        onSelectHistorySong={(nextSong) => setSelectedSong(nextSong)}
+        isAlreadyLoggedToday={isSelectedAlreadyLoggedToday}
         reaction={
           activeSelectedFriendSong
             ? (() => {
@@ -2117,15 +2473,30 @@ export function SongList({
         onClose={() => setShareCard(null)}
       />
 
+      <MusicQuizModal
+        isOpen={quizModalMode !== null}
+        mode={quizModalMode ?? "title"}
+        todayIso={todayIso}
+        mySongs={songs}
+        currentProfile={activeProfile}
+        friends={friendsQuizData.friends}
+        friendSongs={friendsQuizData.friendSongs}
+        history={dailyQuizHistory}
+        onSaveAnswer={handleSaveDailyQuizAnswer}
+        onClose={() => setQuizModalMode(null)}
+      />
+
       {!readOnly && (
         <SongFormModal
           isOpen={isFormOpen}
           editingSong={editingSong}
+          existingSongs={songs}
           defaultDate={defaultFormDate}
           onClose={() => {
             setIsFormOpen(false);
             setEditingSong(null);
           }}
+          onSwitchToEdit={(existing) => setEditingSong(existing)}
           onSubmit={handleSaveSong}
         />
       )}

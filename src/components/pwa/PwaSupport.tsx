@@ -53,11 +53,12 @@ export function PwaSupport() {
       // ignore storage errors
     }
 
-    setDismissed(false);
-
-    if (isIosSafari()) {
-      setShowIosTip(true);
-    }
+    queueMicrotask(() => {
+      setDismissed(false);
+      if (isIosSafari()) {
+        setShowIosTip(true);
+      }
+    });
 
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();

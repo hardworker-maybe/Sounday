@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getServerI18n } from "@/lib/i18n/server";
+import { getSongTrackKey } from "@/lib/songTrack";
 import type { Profile, SongLog, SongLogInput } from "@/types/song";
 
 export async function createSongAction(
@@ -22,13 +23,39 @@ export async function createSongAction(
     return { error: t("errors.loginRequired") };
   }
 
+  const normalizedTitle = input.title.trim();
+  const normalizedArtist = input.artist?.trim() || null;
+  const targetKey = getSongTrackKey({
+    title: normalizedTitle,
+    artist: normalizedArtist,
+  });
+
+  const { data: sameDayRows, error: dupCheckError } = await supabase
+    .from("song_logs")
+    .select("id, title, artist")
+    .eq("user_id", user.id)
+    .eq("listened_date", input.listened_date);
+
+  if (dupCheckError) {
+    return { error: dupCheckError.message };
+  }
+
+  if (
+    (sameDayRows ?? []).some(
+      (row) => getSongTrackKey(row as { title: string; artist: string | null }) === targetKey
+    )
+  ) {
+    const { t } = await getServerI18n();
+    return { error: t("errors.sameDayDuplicate") };
+  }
+
   const { data, error } = await supabase
     .from("song_logs")
     .insert({
       user_id: user.id,
       listened_date: input.listened_date,
-      title: input.title.trim(),
-      artist: input.artist?.trim() || null,
+      title: normalizedTitle,
+      artist: normalizedArtist,
       artwork_url: input.artwork_url || null,
       preview_url: input.preview_url || null,
       external_url: input.external_url || null,
@@ -71,21 +98,56 @@ export async function bulkCreateSongsAction(
     return { data: [] };
   }
 
-  const rows = inputs.map((input) => ({
-    user_id: user.id,
-    listened_date: input.listened_date,
-    title: input.title.trim(),
-    artist: input.artist?.trim() || null,
-    artwork_url: input.artwork_url || null,
-    preview_url: input.preview_url || null,
-    external_url: input.external_url || null,
-    rating: input.rating ?? null,
-    tags: input.tags ?? [],
-    memo: input.memo?.trim() || null,
-    bpm: input.bpm ?? null,
-    musical_key: input.musical_key?.trim() || null,
-    is_public: input.is_public ?? true,
-  }));
+  const uniqueDates = Array.from(new Set(inputs.map((i) => i.listened_date)));
+  const { data: existingRows, error: existingError } = await supabase
+    .from("song_logs")
+    .select("listened_date, title, artist")
+    .eq("user_id", user.id)
+    .in("listened_date", uniqueDates);
+
+  if (existingError) {
+    return { error: existingError.message };
+  }
+
+  const seenDateTrackKeys = new Set<string>(
+    (existingRows ?? []).map((row) => {
+      const r = row as { listened_date: string; title: string; artist: string | null };
+      return `${r.listened_date}::${getSongTrackKey(r)}`;
+    })
+  );
+
+  const rows = [];
+  for (const input of inputs) {
+    const cleanTitle = input.title.trim();
+    const cleanArtist = input.artist?.trim() || null;
+    const dateTrackKey = `${input.listened_date}::${getSongTrackKey({
+      title: cleanTitle,
+      artist: cleanArtist,
+    })}`;
+    if (seenDateTrackKeys.has(dateTrackKey)) {
+      continue;
+    }
+    seenDateTrackKeys.add(dateTrackKey);
+    rows.push({
+      user_id: user.id,
+      listened_date: input.listened_date,
+      title: cleanTitle,
+      artist: cleanArtist,
+      artwork_url: input.artwork_url || null,
+      preview_url: input.preview_url || null,
+      external_url: input.external_url || null,
+      rating: input.rating ?? null,
+      tags: input.tags ?? [],
+      memo: input.memo?.trim() || null,
+      bpm: input.bpm ?? null,
+      musical_key: input.musical_key?.trim() || null,
+      is_public: input.is_public ?? true,
+    });
+  }
+
+  if (rows.length === 0) {
+    return { data: [] };
+  }
 
   const { data, error } = await supabase
     .from("song_logs")
@@ -116,6 +178,53 @@ export async function updateSongAction(
   if (!user) {
     const { t } = await getServerI18n();
     return { error: t("errors.loginRequired") };
+  }
+
+  if (
+    input.listened_date !== undefined ||
+    input.title !== undefined ||
+    input.artist !== undefined
+  ) {
+    const { data: currentRow, error: currentError } = await supabase
+      .from("song_logs")
+      .select("listened_date, title, artist")
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .single();
+
+    if (currentError) {
+      return { error: currentError.message };
+    }
+
+    const nextDate = input.listened_date ?? (currentRow.listened_date as string);
+    const nextTitle =
+      input.title !== undefined ? input.title.trim() : (currentRow.title as string);
+    const nextArtist =
+      input.artist !== undefined
+        ? input.artist?.trim() || null
+        : (currentRow.artist as string | null);
+
+    const targetKey = getSongTrackKey({ title: nextTitle, artist: nextArtist });
+
+    const { data: sameDayRows, error: dupCheckError } = await supabase
+      .from("song_logs")
+      .select("id, title, artist")
+      .eq("user_id", user.id)
+      .eq("listened_date", nextDate)
+      .neq("id", id);
+
+    if (dupCheckError) {
+      return { error: dupCheckError.message };
+    }
+
+    if (
+      (sameDayRows ?? []).some(
+        (row) => getSongTrackKey(row as { title: string; artist: string | null }) === targetKey
+      )
+    ) {
+      const { t } = await getServerI18n();
+      return { error: t("errors.sameDayDuplicate") };
+    }
   }
 
   const { data, error } = await supabase

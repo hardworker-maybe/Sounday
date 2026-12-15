@@ -1,6 +1,6 @@
 import type { Locale } from "../config";
 import { interpolate, type TranslationParams } from "../format";
-import type { MessageKey, Messages } from "./ja";
+import { ja, type MessageKey, type Messages } from "./ja";
 
 export type { MessageKey, Messages };
 
@@ -20,8 +20,7 @@ export async function loadDictionary(locale: Locale): Promise<Messages> {
     }
     case "ja":
     default: {
-      const mod = await import("./ja");
-      return mod.ja;
+      return ja;
     }
   }
 }
@@ -35,7 +34,8 @@ export function createTranslator(messages: Messages): Translator {
     const section = key.slice(0, dotIndex) as keyof Messages;
     const field = key.slice(dotIndex + 1);
     const group = messages[section] as Record<string, string> | undefined;
-    const template = group?.[field];
+    const fallbackGroup = ja[section] as Record<string, string> | undefined;
+    const template = group?.[field] ?? fallbackGroup?.[field];
     if (typeof template !== "string") return key;
     return interpolate(template, params);
   };

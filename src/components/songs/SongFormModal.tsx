@@ -1,27 +1,34 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertCircle,
   Check,
   ChevronDown,
   ChevronUp,
   Disc3,
   Globe,
+  History,
   Loader2,
   Lock,
+  Pencil,
   Plus,
   Search,
+  Sparkles,
   Star,
   X,
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { findSameDayDuplicate, findTrackHistory } from "@/lib/songTrack";
 import type { ITunesTrack, SongLog, SongLogInput } from "@/types/song";
 
 interface SongFormModalProps {
   isOpen: boolean;
   editingSong: SongLog | null;
+  existingSongs?: SongLog[];
   defaultDate?: string;
   onClose: () => void;
+  onSwitchToEdit?: (song: SongLog) => void;
   onSubmit: (input: SongLogInput, editingId?: string) => Promise<void> | void;
 }
 
@@ -36,8 +43,10 @@ function getTodayIso(): string {
 export function SongFormModal({
   isOpen,
   editingSong,
+  existingSongs = [],
   defaultDate,
   onClose,
+  onSwitchToEdit,
   onSubmit,
 }: SongFormModalProps) {
   const { t } = useI18n();
@@ -73,8 +82,31 @@ export function SongFormModal({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reusedFromId, setReusedFromId] = useState<string | null>(null);
 
   const skipNextSearchRef = useRef(false);
+
+  const sameDayDuplicate = useMemo(
+    () =>
+      findSameDayDuplicate(
+        existingSongs,
+        { listened_date: listenedDate, title, artist: artist.trim() || null },
+        editingSong?.id
+      ),
+    [existingSongs, listenedDate, title, artist, editingSong?.id]
+  );
+
+  const pastLogs = useMemo(() => {
+    const history = findTrackHistory(existingSongs, {
+      title,
+      artist: artist.trim() || null,
+    });
+    return history.filter(
+      (s) => s.id !== editingSong?.id && s.listened_date !== listenedDate
+    );
+  }, [existingSongs, title, artist, editingSong?.id, listenedDate]);
+
+  const latestPastLog = pastLogs[0] ?? null;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -115,6 +147,7 @@ export function SongFormModal({
       setSuggestions([]);
       setShowSuggestions(false);
       setError(null);
+      setReusedFromId(null);
     });
   }, [isOpen, editingSong, defaultDate]);
 
@@ -210,10 +243,25 @@ export function SongFormModal({
 
   const customTags = tags.filter((tag) => !allPresetTags.includes(tag));
 
+  const handleReusePastSettings = (log: SongLog) => {
+    if (log.artwork_url) setArtworkUrl(log.artwork_url);
+    if (log.preview_url) setPreviewUrl(log.preview_url);
+    if (log.external_url) setExternalUrl(log.external_url);
+    if (log.tags.length > 0) setTags([...log.tags]);
+    if (log.bpm) setBpm(String(log.bpm));
+    if (log.musical_key) setMusicalKey(log.musical_key);
+    setReusedFromId(log.id);
+  };
+
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
       setError(t("form.errorTitleRequired"));
+      return;
+    }
+
+    if (sameDayDuplicate) {
+      setError(t("errors.sameDayDuplicate"));
       return;
     }
 
@@ -418,6 +466,85 @@ export function SongFormModal({
               />
             </div>
           </div>
+
+          {/* Same-day duplicate blocker OR Past-record banner */}
+          {sameDayDuplicate ? (
+            <div className="flex flex-col gap-2.5 rounded-2xl border border-amber-400/35 bg-amber-500/12 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5 text-xs text-amber-100">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                <div>
+                  <div className="font-semibold">
+                    {t("form.sameDayDuplicateTitle")}
+                  </div>
+                  <div className="mt-0.5 text-amber-200/80">
+                    {t("form.sameDayDuplicateDesc", { date: listenedDate })}
+                  </div>
+                </div>
+              </div>
+              {onSwitchToEdit && (
+                <button
+                  type="button"
+                  onClick={() => onSwitchToEdit(sameDayDuplicate)}
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-400/20 px-3 py-1.5 text-xs font-semibold text-amber-100 ring-1 ring-amber-300/40 transition hover:bg-amber-400/30 cursor-pointer"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  {t("form.editExistingSameDay")}
+                </button>
+              )}
+            </div>
+          ) : !editingSong && latestPastLog ? (
+            <div className="flex flex-col gap-2.5 rounded-2xl border border-sky-400/25 bg-sky-500/10 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5 text-xs text-sky-100">
+                <History className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" />
+                <div>
+                  <div className="flex flex-wrap items-center gap-1.5 font-semibold">
+                    <span>
+                      {t("form.pastRecordTitle", { count: pastLogs.length })}
+                    </span>
+                    {latestPastLog.rating ? (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 tabular-nums">
+                        <Star className="h-2.5 w-2.5 fill-amber-300 text-amber-300" />
+                        {latestPastLog.rating}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="mt-0.5 text-sky-200/80">
+                    {t("form.pastRecordDesc", {
+                      date: latestPastLog.listened_date,
+                    })}
+                  </div>
+                </div>
+              </div>
+              {(latestPastLog.artwork_url ||
+                latestPastLog.preview_url ||
+                latestPastLog.external_url ||
+                latestPastLog.tags.length > 0 ||
+                latestPastLog.bpm ||
+                latestPastLog.musical_key) && (
+                <button
+                  type="button"
+                  onClick={() => handleReusePastSettings(latestPastLog)}
+                  className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    reusedFromId === latestPastLog.id
+                      ? "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/40"
+                      : "bg-sky-400/20 text-sky-100 ring-1 ring-sky-300/35 hover:bg-sky-400/30"
+                  }`}
+                >
+                  {reusedFromId === latestPastLog.id ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      {t("form.reusedPastSettings")}
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5" />
+                      {t("form.reusePastSettings")}
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          ) : null}
 
           {/* Rating + Public Toggle */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -679,7 +806,7 @@ export function SongFormModal({
             </button>
             <button
               type="submit"
-              disabled={isSaving}
+              disabled={isSaving || Boolean(sameDayDuplicate)}
               className="liquid-cta inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-semibold disabled:opacity-50 cursor-pointer"
             >
               {isSaving ? (

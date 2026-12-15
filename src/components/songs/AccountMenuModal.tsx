@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   Check,
   Cloud,
+  Copy,
   Disc3,
   ExternalLink,
   Image as ImageIcon,
@@ -24,6 +25,7 @@ import {
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import type { Profile } from "@/types/song";
+import { getInvitePassphraseAction } from "@/lib/actions/auth";
 import { updateProfileAction } from "@/lib/actions/songs";
 import { createClient } from "@/lib/supabase/client";
 
@@ -123,19 +125,38 @@ export function AccountMenuModal({
     type: "error" | "success";
     text: string;
   } | null>(null);
+  const [inviteCopied, setInviteCopied] = useState(false);
 
   useEffect(() => {
-    if (!isOpen) {
-      setView("menu");
-      setIsSigningOut(false);
-      setEditMessage(null);
-      setLinkMessage(null);
-      setLinkPassword("");
-    } else {
-      setEditUsername(profile.username);
-      setEditDisplayName(profile.display_name ?? "");
-    }
+    queueMicrotask(() => {
+      if (!isOpen) {
+        setView("menu");
+        setIsSigningOut(false);
+        setEditMessage(null);
+        setLinkMessage(null);
+        setLinkPassword("");
+        setInviteCopied(false);
+      } else {
+        setEditUsername(profile.username);
+        setEditDisplayName(profile.display_name ?? "");
+      }
+    });
   }, [isOpen, profile.username, profile.display_name]);
+
+  const handleCopyInvite = async () => {
+    const res = await getInvitePassphraseAction();
+    const passphrase = res.passphrase || "すしちかみさま";
+    const url =
+      typeof window !== "undefined" ? window.location.origin : "https://sounday.vercel.app";
+    const text = t("account.copyInviteTemplate", { url, passphrase });
+    try {
+      await navigator.clipboard.writeText(text);
+      setInviteCopied(true);
+      setTimeout(() => setInviteCopied(false), 2500);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const busy = isSigningOut || isSavingProfile || isLinking;
 
@@ -349,23 +370,28 @@ export function AccountMenuModal({
 
             {/* Guest Account Linking CTA */}
             {isAnonymous && (
-              <button
-                type="button"
-                onClick={() => setView("link")}
-                className="mb-3 flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/12 px-3.5 py-3 text-left transition hover:bg-amber-500/20 cursor-pointer"
-              >
-                <div className="flex items-start gap-2.5">
-                  <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                  <div>
-                    <p className="text-xs font-bold text-amber-100">
-                      {t("account.linkEmailCtaTitle")}
-                    </p>
-                    <p className="mt-0.5 text-[11px] leading-snug text-amber-200/75">
-                      {t("account.linkEmailCtaDesc")}
-                    </p>
+              <div className="mb-3 space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => setView("link")}
+                  className="flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/12 px-3.5 py-3 text-left transition hover:bg-amber-500/20 cursor-pointer"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                    <div>
+                      <p className="text-xs font-bold text-amber-100">
+                        {t("account.linkEmailCtaTitle")}
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-snug text-amber-200/75">
+                        {t("account.linkEmailCtaDesc")}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              </button>
+                </button>
+                <p className="px-1 text-[10px] leading-relaxed text-white/45">
+                  {t("account.guestRetentionNote")}
+                </p>
+              </div>
             )}
 
             {/* Quick Actions */}
@@ -458,6 +484,23 @@ export function AccountMenuModal({
               >
                 <Share2 className="h-4 w-4 text-rose-300" />
                 {t("account.openShareStudio")}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyInvite}
+                className="flex w-full items-center justify-between gap-2 rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  {inviteCopied ? (
+                    <Check className="h-4 w-4 text-emerald-300" />
+                  ) : (
+                    <Copy className="h-4 w-4 text-emerald-300" />
+                  )}
+                  {inviteCopied
+                    ? t("account.copyInviteCopied")
+                    : t("account.copyInviteButton")}
+                </span>
               </button>
             </div>
 

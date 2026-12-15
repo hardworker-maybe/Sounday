@@ -52,7 +52,6 @@ export function RecommendSongModal({
   const [isSearching, setIsSearching] = useState(false);
 
   const [selectedTrack, setSelectedTrack] = useState<SelectedTrack | null>(null);
-  const [message, setMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,7 +64,6 @@ export function RecommendSongModal({
           : friends.find((f) => !sentTodayRecipientIds?.has(f.id))?.id || "";
       setRecipientId(preferred);
       setSelectedTrack(null);
-      setMessage("");
       setMyFilter("");
       setItunesQuery("");
       setItunesResults([]);
@@ -139,7 +137,7 @@ export function RecommendSongModal({
         artwork_url: selectedTrack.artwork_url,
         preview_url: selectedTrack.preview_url,
         external_url: selectedTrack.external_url,
-        message: message.trim() || null,
+        message: null,
       });
       onClose();
     } catch (e) {
@@ -454,21 +452,6 @@ export function RecommendSongModal({
                 </div>
               </div>
             )}
-          </div>
-
-          {/* 3. Message */}
-          <div>
-            <label className="mb-1.5 block text-[11px] font-bold tracking-wider text-white/65 uppercase">
-              {t("friends.recMessageLabel")}
-            </label>
-            <textarea
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              rows={2}
-              maxLength={200}
-              placeholder={t("friends.recMessagePlaceholder")}
-              className="w-full resize-none rounded-2xl bg-white/10 px-3.5 py-2.5 text-xs text-white placeholder-white/45 outline-none ring-1 ring-white/15 focus:ring-rose-400/60"
-            />
           </div>
 
           {error && (

@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { findSameDayDuplicate } from "@/lib/songTrack";
 import type { SongLog, SongLogInput } from "@/types/song";
 import type { RecommendedTrack } from "@/app/api/recommendations/route";
 
@@ -215,7 +216,15 @@ export function RecommendationsSection({
           {tracks.map((track) => {
             const isPlaying =
               playingSongId === `discover-${track.trackId}` && isAudioPlaying;
-            const isAdded = addedIds.has(track.trackId);
+            const isAdded =
+              addedIds.has(track.trackId) ||
+              Boolean(
+                findSameDayDuplicate(songs, {
+                  listened_date: todayIso,
+                  title: track.title,
+                  artist: track.artist,
+                })
+              );
             const isSaving = savingId === track.trackId;
 
             return (

@@ -85,9 +85,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         ? savedFont
         : DEFAULT_FONT_PREFERENCE;
 
-      setThemeIdState(nextTheme);
-      setFontPreferenceState(nextFont);
       applyDocumentTheme(nextTheme, nextFont);
+      queueMicrotask(() => {
+        setThemeIdState(nextTheme);
+        setFontPreferenceState(nextFont);
+      });
     } catch {
       applyDocumentTheme(DEFAULT_THEME_ID, DEFAULT_FONT_PREFERENCE);
     }

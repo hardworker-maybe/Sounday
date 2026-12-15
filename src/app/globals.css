@@ -1217,3 +1217,468 @@ html[data-theme-mode="light"] .record-gold-frame {
     0 0 18px -4px rgba(245, 158, 11, 0.35),
     inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
 }
+
+/* =========================================================
+   Daily Music Quiz — Theme-aware FAB & Animations
+   ========================================================= */
+
+:root,
+:root[data-theme="midnight"] {
+  --quiz-fab-title-bg: linear-gradient(135deg, rgba(168, 85, 247, 0.92) 0%, rgba(236, 72, 153, 0.88) 52%, rgba(99, 102, 241, 0.92) 100%);
+  --quiz-fab-who-bg: linear-gradient(135deg, rgba(56, 189, 248, 0.92) 0%, rgba(99, 102, 241, 0.9) 55%, rgba(168, 85, 247, 0.9) 100%);
+  --quiz-fab-color: #ffffff;
+  --quiz-fab-border: rgba(255, 255, 255, 0.36);
+  --quiz-fab-shadow: 0 14px 32px -6px rgba(168, 85, 247, 0.55), inset 0 1.5px 0 0 rgba(255, 255, 255, 0.45);
+  --quiz-fab-who-shadow: 0 14px 32px -6px rgba(56, 189, 248, 0.52), inset 0 1.5px 0 0 rgba(255, 255, 255, 0.45);
+  --quiz-vinyl-label: linear-gradient(135deg, #fb7185, #a855f7);
+  --quiz-vinyl-who-label: linear-gradient(135deg, #38bdf8, #818cf8);
+  --quiz-eq-color: #ffffff;
+}
+
+:root[data-theme="yumekawa"] {
+  --quiz-fab-title-bg: linear-gradient(135deg, rgba(244, 114, 182, 0.94) 0%, rgba(192, 132, 252, 0.92) 52%, rgba(94, 234, 212, 0.9) 100%);
+  --quiz-fab-who-bg: linear-gradient(135deg, rgba(192, 132, 252, 0.94) 0%, rgba(125, 211, 252, 0.92) 52%, rgba(244, 114, 182, 0.9) 100%);
+  --quiz-fab-color: #ffffff;
+  --quiz-fab-border: rgba(255, 240, 250, 0.52);
+  --quiz-fab-shadow: 0 14px 32px -6px rgba(244, 114, 182, 0.52), inset 0 1.5px 0 0 rgba(255, 255, 255, 0.62);
+  --quiz-fab-who-shadow: 0 14px 32px -6px rgba(192, 132, 252, 0.52), inset 0 1.5px 0 0 rgba(255, 255, 255, 0.62);
+  --quiz-vinyl-label: linear-gradient(135deg, #f9a8d4, #c084fc, #5eead4);
+  --quiz-vinyl-who-label: linear-gradient(135deg, #a78bfa, #67e8f9);
+  --quiz-eq-color: #fff5fb;
+}
+
+:root[data-theme="kissa"] {
+  --quiz-fab-title-bg: linear-gradient(135deg, rgba(217, 119, 6, 0.94) 0%, rgba(180, 83, 9, 0.92) 55%, rgba(146, 64, 14, 0.95) 100%);
+  --quiz-fab-who-bg: linear-gradient(135deg, rgba(180, 83, 9, 0.94) 0%, rgba(161, 98, 7, 0.92) 52%, rgba(120, 53, 15, 0.95) 100%);
+  --quiz-fab-color: #fef3c7;
+  --quiz-fab-border: rgba(253, 230, 138, 0.42);
+  --quiz-fab-shadow: 0 14px 32px -6px rgba(180, 83, 9, 0.6), inset 0 1.5px 0 0 rgba(254, 243, 199, 0.48);
+  --quiz-fab-who-shadow: 0 14px 32px -6px rgba(146, 64, 14, 0.58), inset 0 1.5px 0 0 rgba(254, 243, 199, 0.44);
+  --quiz-vinyl-label: linear-gradient(135deg, #fbbf24, #b45309);
+  --quiz-vinyl-who-label: linear-gradient(135deg, #fcd34d, #92400e);
+  --quiz-eq-color: #fde68a;
+}
+
+:root[data-theme="shinkai"] {
+  --quiz-fab-title-bg: linear-gradient(135deg, rgba(14, 165, 233, 0.92) 0%, rgba(20, 184, 166, 0.9) 55%, rgba(16, 185, 129, 0.92) 100%);
+  --quiz-fab-who-bg: linear-gradient(135deg, rgba(56, 189, 248, 0.92) 0%, rgba(37, 99, 235, 0.92) 55%, rgba(6, 182, 212, 0.92) 100%);
+  --quiz-fab-color: #ecfeff;
+  --quiz-fab-border: rgba(186, 230, 253, 0.42);
+  --quiz-fab-shadow: 0 14px 32px -6px rgba(14, 165, 233, 0.52), inset 0 1.5px 0 0 rgba(224, 242, 254, 0.5);
+  --quiz-fab-who-shadow: 0 14px 32px -6px rgba(37, 99, 235, 0.52), inset 0 1.5px 0 0 rgba(224, 242, 254, 0.5);
+  --quiz-vinyl-label: linear-gradient(135deg, #38bdf8, #10b981);
+  --quiz-vinyl-who-label: linear-gradient(135deg, #60a5fa, #22d3ee);
+  --quiz-eq-color: #cffafe;
+}
+
+:root[data-theme="asahi"] {
+  --quiz-fab-title-bg: linear-gradient(135deg, rgba(251, 146, 60, 0.95) 0%, rgba(245, 158, 11, 0.92) 55%, rgba(251, 113, 133, 0.92) 100%);
+  --quiz-fab-who-bg: linear-gradient(135deg, rgba(52, 211, 153, 0.94) 0%, rgba(45, 212, 191, 0.92) 55%, rgba(56, 189, 248, 0.92) 100%);
+  --quiz-fab-color: #ffffff;
+  --quiz-fab-border: rgba(255, 255, 255, 0.72);
+  --quiz-fab-shadow: 0 12px 28px -6px rgba(234, 88, 12, 0.42), inset 0 1.5px 0 0 rgba(255, 255, 255, 0.72);
+  --quiz-fab-who-shadow: 0 12px 28px -6px rgba(16, 185, 129, 0.38), inset 0 1.5px 0 0 rgba(255, 255, 255, 0.72);
+  --quiz-vinyl-label: linear-gradient(135deg, #fdba74, #fb7185);
+  --quiz-vinyl-who-label: linear-gradient(135deg, #6ee7b7, #38bdf8);
+  --quiz-eq-color: #ffffff;
+}
+
+:root[data-theme="yurucafe"] {
+  --quiz-fab-title-bg: linear-gradient(135deg, #f6d57a 0%, #eab949 55%, #df9f36 100%);
+  --quiz-fab-who-bg: linear-gradient(135deg, #d8a47f 0%, #c68b59 55%, #b07445 100%);
+  --quiz-fab-color: #4a311f;
+  --quiz-fab-border: rgba(255, 252, 240, 0.85);
+  --quiz-fab-shadow: 0 12px 26px -6px rgba(180, 126, 40, 0.38), inset 0 1.5px 0 0 rgba(255, 255, 255, 0.8);
+  --quiz-fab-who-shadow: 0 12px 26px -6px rgba(138, 86, 48, 0.38), inset 0 1.5px 0 0 rgba(255, 248, 238, 0.65);
+  --quiz-vinyl-label: linear-gradient(135deg, #fef08a, #d97706);
+  --quiz-vinyl-who-label: linear-gradient(135deg, #fde68a, #9a5b32);
+  --quiz-eq-color: #4a311f;
+}
+
+:root[data-theme="yurucafe"] .quiz-fab-who {
+  color: #fffaf2;
+}
+
+:root[data-theme="yurucafe"] .quiz-fab-who .quiz-eq-bar {
+  background-color: #fffaf2;
+}
+
+:root[data-theme="retro"] {
+  --quiz-fab-title-bg: linear-gradient(135deg, rgba(22, 163, 74, 0.94) 0%, rgba(6, 182, 212, 0.9) 100%);
+  --quiz-fab-who-bg: linear-gradient(135deg, rgba(217, 70, 239, 0.92) 0%, rgba(6, 182, 212, 0.92) 100%);
+  --quiz-fab-color: #ecfdf5;
+  --quiz-fab-border: rgba(74, 222, 128, 0.72);
+  --quiz-fab-shadow: 0 0 24px -4px rgba(34, 197, 94, 0.6), inset 0 1.5px 0 0 rgba(187, 247, 208, 0.55);
+  --quiz-fab-who-shadow: 0 0 24px -4px rgba(217, 70, 239, 0.58), inset 0 1.5px 0 0 rgba(245, 208, 254, 0.55);
+  --quiz-vinyl-label: linear-gradient(135deg, #4ade80, #22d3ee);
+  --quiz-vinyl-who-label: linear-gradient(135deg, #e879f9, #22d3ee);
+  --quiz-eq-color: #bbf7d0;
+}
+
+.quiz-fab-active {
+  background: var(--quiz-fab-title-bg);
+  color: var(--quiz-fab-color);
+  border: 1px solid var(--quiz-fab-border);
+  box-shadow: var(--quiz-fab-shadow);
+}
+
+.quiz-fab-active.quiz-fab-who {
+  background: var(--quiz-fab-who-bg);
+  box-shadow: var(--quiz-fab-who-shadow);
+}
+
+@keyframes quizShimmer {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  55%, 100% {
+    transform: translateX(220%) skewX(-20deg);
+  }
+}
+
+.quiz-fab-shimmer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.quiz-fab-shimmer::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 42%;
+  height: 140%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.36) 50%,
+    transparent 100%
+  );
+  animation: quizShimmer 3.6s ease-in-out infinite;
+}
+
+@keyframes quizSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.quiz-spin-slow {
+  animation: quizSpin 6.5s linear infinite;
+}
+
+.quiz-spin-playing {
+  animation: quizSpin 4s linear infinite;
+}
+
+@keyframes quizEqBar {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.quiz-eq-bar {
+  width: 2.5px;
+  border-radius: 9999px;
+  background-color: var(--quiz-eq-color);
+  transform-origin: bottom center;
+  animation: quizEqBar 0.85s ease-in-out infinite;
+}
+
+.quiz-eq-bar:nth-child(2) {
+  animation-delay: 0.22s;
+  animation-duration: 0.68s;
+}
+
+.quiz-eq-bar:nth-child(3) {
+  animation-delay: 0.42s;
+  animation-duration: 0.92s;
+}
+
+@keyframes quizConfettiBurst {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx, 0px), var(--ty, -60px)) scale(1.05) rotate(var(--rot, 180deg));
+  }
+}
+
+.quiz-confetti-piece {
+  position: absolute;
+  pointer-events: none;
+  animation: quizConfettiBurst 1.15s cubic-bezier(0.18, 0.82, 0.34, 1) forwards;
+}
+
+@keyframes quizShake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+.quiz-shake {
+  animation: quizShake 0.38s ease-in-out;
+}
+
+@keyframes quizFloatSoft {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+.quiz-float-soft {
+  animation: quizFloatSoft 2.6s ease-in-out infinite;
+}
+
+@keyframes quizBubbleRise {
+  0% {
+    transform: translateY(8px) scale(0.55);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translateY(-16px) scale(1.08);
+    opacity: 0;
+  }
+}
+
+.quiz-bubble-1 {
+  animation: quizBubbleRise 2.2s ease-in infinite;
+}
+
+.quiz-bubble-2 {
+  animation: quizBubbleRise 2.5s ease-in 0.8s infinite;
+}
+
+.quiz-bubble-3 {
+  animation: quizBubbleRise 2.1s ease-in 1.45s infinite;
+}
+
+@keyframes quizSteamRise {
+  0% {
+    transform: translateY(4px) scaleX(0.9);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translateY(-10px) scaleX(1.15);
+    opacity: 0;
+  }
+}
+
+.quiz-steam-1 {
+  animation: quizSteamRise 2.1s ease-out infinite;
+}
+
+.quiz-steam-2 {
+  animation: quizSteamRise 2.1s ease-out 0.95s infinite;
+}
+
+@keyframes quizTwinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.78) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18) rotate(20deg);
+  }
+}
+
+.quiz-twinkle-1 {
+  animation: quizTwinkle 2s ease-in-out infinite;
+}
+
+.quiz-twinkle-2 {
+  animation: quizTwinkle 2.4s ease-in-out 0.9s infinite;
+}
+
+@keyframes quizBlink8bit {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0.18;
+  }
+}
+
+.quiz-blink-8bit {
+  animation: quizBlink8bit 0.95s steps(1) infinite;
+}
+
+@keyframes quizPulseHalo {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.82;
+    transform: scale(1.06);
+  }
+}
+
+.quiz-pulse-halo {
+  animation: quizPulseHalo 2.6s ease-in-out infinite;
+}
+
+@keyframes quizShootingStar {
+  0% {
+    transform: translate(14px, -14px) rotate(-42deg) scaleX(0.3);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.95;
+    transform: translate(4px, -4px) rotate(-42deg) scaleX(1);
+  }
+  42% {
+    opacity: 0;
+    transform: translate(-18px, 18px) rotate(-42deg) scaleX(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-18px, 18px) rotate(-42deg) scaleX(0.6);
+  }
+}
+
+.quiz-shooting-star {
+  animation: quizShootingStar 3.4s ease-out infinite;
+}
+
+@keyframes quizHeartFloat {
+  0% {
+    transform: translateY(8px) scale(0.6) rotate(-10deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(-16px) scale(1.05) rotate(12deg);
+    opacity: 0;
+  }
+}
+
+.quiz-heart-float-1 {
+  animation: quizHeartFloat 2.4s ease-out infinite;
+}
+
+.quiz-heart-float-2 {
+  animation: quizHeartFloat 2.7s ease-out 1.1s infinite;
+}
+
+@keyframes quizSteamWave {
+  0% {
+    transform: translate(0px, 6px) scaleY(0.75);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.85;
+    transform: translate(2px, 0px) scaleY(1);
+  }
+  65% {
+    opacity: 0.65;
+    transform: translate(-2px, -6px) scaleY(1.08);
+  }
+  100% {
+    transform: translate(1px, -13px) scaleY(0.9);
+    opacity: 0;
+  }
+}
+
+.quiz-steam-wave-1 {
+  animation: quizSteamWave 2.3s ease-in-out infinite;
+}
+
+.quiz-steam-wave-2 {
+  animation: quizSteamWave 2.5s ease-in-out 0.75s infinite;
+}
+
+.quiz-steam-wave-3 {
+  animation: quizSteamWave 2.2s ease-in-out 1.4s infinite;
+}
+
+@keyframes quizSunRaySpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.quiz-sunray-spin {
+  animation: quizSunRaySpin 11s linear infinite;
+}
+
+@keyframes quizNoteFloat {
+  0% {
+    transform: translate(0px, 8px) scale(0.65) rotate(-8deg);
+    opacity: 0;
+  }
+  32% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(3px, -15px) scale(1.05) rotate(10deg);
+    opacity: 0;
+  }
+}
+
+.quiz-note-float-1 {
+  animation: quizNoteFloat 2.3s ease-out infinite;
+}
+
+.quiz-note-float-2 {
+  animation: quizNoteFloat 2.6s ease-out 1.05s infinite;
+}
+
+@keyframes quizScanline {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(420%);
+    opacity: 0.45;
+  }
+}
+
+.quiz-scanline {
+  animation: quizScanline 2.2s linear infinite;
+}
