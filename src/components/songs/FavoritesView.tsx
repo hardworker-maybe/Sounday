@@ -11,6 +11,7 @@ import {
   Star,
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { getLatestRatedFavorites } from "@/lib/songTrack";
 import type { SongLog } from "@/types/song";
 
 interface FavoritesViewProps {
@@ -69,6 +70,7 @@ function PlayingEqualizer({ gold = false }: { gold?: boolean }) {
 
 interface ShelfRecordItemProps {
   song: SongLog;
+  repeatCount?: number;
   tier: "gold" | "classic";
   isCurrentlyPlaying: boolean;
   onSelect: (song: SongLog) => void;
@@ -77,6 +79,7 @@ interface ShelfRecordItemProps {
 
 function ShelfRecordItem({
   song,
+  repeatCount,
   tier,
   isCurrentlyPlaying,
   onSelect,
@@ -184,6 +187,17 @@ function ShelfRecordItem({
                 </div>
               )}
 
+              {/* Repeat Count Corner Badge */}
+              {repeatCount && repeatCount > 1 && (
+                <div
+                  data-keep-light-text
+                  title={t("songs.repeatCountTitle", { count: repeatCount })}
+                  className="pointer-events-none absolute top-2 right-2 inline-flex items-center rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white ring-1 ring-white/25 backdrop-blur-md tabular-nums"
+                >
+                  ×{repeatCount}
+                </div>
+              )}
+
               {/* Play / Pause Button */}
               {song.preview_url && (
                 <button
@@ -262,22 +276,25 @@ export function FavoritesView({
   onStartDigestPlay,
 }: FavoritesViewProps) {
   const { t } = useI18n();
+  const {
+    all: favoriteEntries,
+    fiveStar: fiveStarEntries,
+    fourStar: fourStarEntries,
+  } = useMemo(() => getLatestRatedFavorites(songs), [songs]);
+
   const favorites = useMemo(
-    () =>
-      songs
-        .filter((s) => (s.rating ?? 0) >= 4)
-        .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0)),
-    [songs]
+    () => favoriteEntries.map((e) => e.song),
+    [favoriteEntries]
   );
 
   const fiveStarSongs = useMemo(
-    () => favorites.filter((s) => (s.rating ?? 0) === 5),
-    [favorites]
+    () => fiveStarEntries.map((e) => e.song),
+    [fiveStarEntries]
   );
 
   const fourStarSongs = useMemo(
-    () => favorites.filter((s) => (s.rating ?? 0) === 4),
-    [favorites]
+    () => fourStarEntries.map((e) => e.song),
+    [fourStarEntries]
   );
 
   const playableFavorites = useMemo(
@@ -491,10 +508,11 @@ export function FavoritesView({
               </div>
 
               <div className="relative z-10 grid grid-cols-2 gap-x-0 gap-y-7 sm:grid-cols-3 md:grid-cols-4">
-                {fiveStarSongs.map((song) => (
+                {fiveStarEntries.map(({ song, count }) => (
                   <ShelfRecordItem
                     key={song.id}
                     song={song}
+                    repeatCount={count}
                     tier="gold"
                     isCurrentlyPlaying={
                       playingSongId === song.id && isAudioPlaying
@@ -536,10 +554,11 @@ export function FavoritesView({
               </div>
 
               <div className="grid grid-cols-2 gap-x-0 gap-y-7 sm:grid-cols-3 md:grid-cols-4">
-                {fourStarSongs.map((song) => (
+                {fourStarEntries.map(({ song, count }) => (
                   <ShelfRecordItem
                     key={song.id}
                     song={song}
+                    repeatCount={count}
                     tier="classic"
                     isCurrentlyPlaying={
                       playingSongId === song.id && isAudioPlaying

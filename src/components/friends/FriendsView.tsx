@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Copy,
   Disc3,
   Gift,
   Headphones,
@@ -21,10 +20,7 @@ import {
   Send,
   Sparkles,
   Star,
-  UserCheck,
-  UserPlus,
   Users,
-  X,
 } from "lucide-react";
 import type { Profile, SongLog, SongLogInput } from "@/types/song";
 import {
@@ -35,13 +31,12 @@ import {
   type ReactionEmoji,
 } from "@/types/friends";
 import {
+  addFavoriteFriendAction,
   deleteRecommendationAction,
   getFriendsOverviewAction,
   markRecommendationReadAction,
-  removeFriendAction,
-  respondFriendRequestAction,
+  removeFavoriteFriendAction,
   searchUsersAction,
-  sendFriendRequestAction,
   sendRecommendationAction,
   toggleSongReactionAction,
 } from "@/lib/actions/friends";
@@ -54,6 +49,7 @@ import {
   findFeedSongSync,
   groupFeedSongsByTrack,
 } from "@/lib/friendSync";
+import { findSameDayDuplicate } from "@/lib/songTrack";
 import { ProfileAvatar } from "@/components/songs/AccountMenuModal";
 import { LiquidCalendarModal } from "@/components/songs/LiquidCalendarModal";
 import { RecommendSongModal } from "./RecommendSongModal";
@@ -162,10 +158,10 @@ export function FriendsView({
     }
   }, [todayIso]);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-  const [profileModalFriendshipId, setProfileModalFriendshipId] = useState<
-    string | null
-  >(null);
-  const [syncCardFriendId, setSyncCardFriendId] = useState<string | null>(null);
+  const [profileModalMember, setProfileModalMember] = useState<Profile | null>(
+    null
+  );
+  const [syncCardMember, setSyncCardMember] = useState<Profile | null>(null);
 
   const [data, setData] = useState<FriendsOverviewData>(() =>
     mode === "local"
@@ -193,9 +189,7 @@ export function FriendsView({
   const [receivedModalFriendId, setReceivedModalFriendId] = useState<
     string | null
   >(null);
-  const [recTargetFriendId, setRecTargetFriendId] = useState<string | null>(
-    null
-  );
+  const [recTargetMember, setRecTargetMember] = useState<Profile | null>(null);
   const [resolvingPreviewId, setResolvingPreviewId] = useState<string | null>(
     null
   );
@@ -243,8 +237,7 @@ export function FriendsView({
       ),
     [data.sentRecommendations, todayIso]
   );
-  const incomingCount = data.incomingRequests.length;
-  const totalBadge = unreadRecCount + incomingCount;
+  const totalBadge = unreadRecCount;
 
   useEffect(() => {
     onBadgeCountChange?.(totalBadge);
@@ -358,13 +351,23 @@ export function FriendsView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
+  const favoriteFriendIds = useMemo(
+    () => new Set(data.friends.map((f) => f.friend.id)),
+    [data.friends]
+  );
+
+  const allKnownMemberIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const f of data.friends) ids.add(f.friend.id);
+    for (const s of data.friendSongs) ids.add(s.author.id);
+    if (profileModalMember) ids.add(profileModalMember.id);
+    if (syncCardMember) ids.add(syncCardMember.id);
+    return Array.from(ids);
+  }, [data.friends, data.friendSongs, profileModalMember, syncCardMember]);
+
   const tasteMatches = useMemo(() => {
-    return computeFriendSyncMatches(
-      mySongs,
-      data.friendSongs,
-      data.friends.map((f) => f.friend.id)
-    );
-  }, [mySongs, data.friendSongs, data.friends]);
+    return computeFriendSyncMatches(mySongs, data.friendSongs, allKnownMemberIds);
+  }, [mySongs, data.friendSongs, allKnownMemberIds]);
 
   const friendSongCountByDate = useMemo(() => {
     const map = new Map<string, number>();
@@ -553,99 +556,62 @@ export function FriendsView({
     return () => clearTimeout(timer);
   }, [userSearchQuery, mode]);
 
-  const handleSendFriendRequest = async (target: Profile) => {
-    if (mode === "local") {
-      setData((prev) => ({
-        ...prev,
-        outgoingRequests: [
-          {
-            id: `demo-out-${Date.now()}`,
-            requester_id: currentProfile.id,
-            addressee_id: target.id,
-            status: "pending",
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-            friend: target,
-          },
-          ...prev.outgoingRequests,
-        ],
-      }));
-      onShowToast(
-        t("friends.toastRequested", {
-          name: target.display_name || target.username,
-        })
-      );
-      return;
-    }
-
-    const res = await sendFriendRequestAction(target.id);
-    if (res.error) {
-      onShowToast(res.error);
-      return;
-    }
-    onShowToast(
-      res.status === "accepted"
-        ? t("friends.toastNowFriends")
-        : t("friends.toastRequestSent")
-    );
-    await loadOverview();
-  };
-
-  const handleRespondRequest = async (
-    friendshipId: string,
-    accept: boolean
+  const handleToggleFavorite = async (
+    target: Profile,
+    nextFavorite: boolean
   ) => {
-    if (mode === "local") {
-      setData((prev) => {
-        const target = prev.incomingRequests.find((r) => r.id === friendshipId);
+    const name = target.display_name || target.username;
+    const nowIso = new Date().toISOString();
+
+    setData((prev) => {
+      if (nextFavorite) {
+        if (prev.friends.some((f) => f.friend.id === target.id)) return prev;
         return {
           ...prev,
-          incomingRequests: prev.incomingRequests.filter(
-            (r) => r.id !== friendshipId
-          ),
-          outgoingRequests: prev.outgoingRequests.filter(
-            (r) => r.id !== friendshipId
-          ),
-          friends:
-            accept && target
-              ? [{ ...target, status: "accepted" }, ...prev.friends]
-              : prev.friends,
+          friends: [
+            {
+              id: `fav-${target.id}`,
+              requester_id: currentProfile.id,
+              addressee_id: target.id,
+              status: "accepted",
+              created_at: nowIso,
+              updated_at: nowIso,
+              friend: target,
+            },
+            ...prev.friends,
+          ],
         };
-      });
+      }
+      return {
+        ...prev,
+        friends: prev.friends.filter((f) => f.friend.id !== target.id),
+      };
+    });
+
+    if (mode === "local") {
       onShowToast(
-        accept ? t("friends.toastApproved") : t("friends.toastCancelled")
+        nextFavorite
+          ? t("friends.toastFavorited", { name })
+          : t("friends.toastUnfavorited", { name })
       );
       return;
     }
 
-    const res = await respondFriendRequestAction(friendshipId, accept);
+    const res = nextFavorite
+      ? await addFavoriteFriendAction(target.id)
+      : await removeFavoriteFriendAction(target.id);
+
     if (res.error) {
       onShowToast(res.error);
+      await loadOverview();
       return;
     }
+
     onShowToast(
-      accept ? t("friends.toastApproved") : t("friends.toastRemoved")
+      nextFavorite
+        ? t("friends.toastFavorited", { name })
+        : t("friends.toastUnfavorited", { name })
     );
-    await loadOverview();
-  };
-
-  const handleRemoveFriend = async (friendshipId: string, name: string) => {
-    if (mode === "local") {
-      setData((prev) => ({
-        ...prev,
-        friends: prev.friends.filter((f) => f.id !== friendshipId),
-      }));
-      onShowToast(t("friends.toastUnfriended", { name }));
-      return;
-    }
-
-    const res = await removeFriendAction(friendshipId);
-    if (res.error) {
-      onShowToast(res.error);
-      return;
-    }
-    onShowToast(t("friends.toastUnfriended", { name }));
-    await loadOverview();
   };
 
   const handleSendRecommendation = async (input: FriendRecommendationInput) => {
@@ -654,10 +620,14 @@ export function FriendsView({
     }
 
     if (mode === "local") {
-      const recipient = data.friends.find(
-        (f) => f.friend.id === input.recipient_id
-      )?.friend;
+      const recipient =
+        data.friends.find((f) => f.friend.id === input.recipient_id)?.friend ??
+        data.friendSongs.find((s) => s.author.id === input.recipient_id)
+          ?.author ??
+        searchResults.find((u) => u.id === input.recipient_id) ??
+        (recTargetMember?.id === input.recipient_id ? recTargetMember : null);
       if (!recipient) return;
+      const nowIso = new Date().toISOString();
       const created: FriendRecommendation = {
         id: `demo-sent-${Date.now()}`,
         sender_id: currentProfile.id,
@@ -667,21 +637,39 @@ export function FriendsView({
         artwork_url: input.artwork_url ?? null,
         preview_url: input.preview_url ?? null,
         external_url: input.external_url ?? null,
-        message: input.message ?? null,
+        message: null,
         is_read: false,
-        created_at: new Date().toISOString(),
+        created_at: nowIso,
         sender: currentProfile,
         recipient,
       };
-      setData((prev) => ({
-        ...prev,
-        sentRecommendations: [created, ...prev.sentRecommendations],
-      }));
+      setData((prev) => {
+        const exists = prev.friends.some((f) => f.friend.id === recipient.id);
+        const nextFriends = exists
+          ? prev.friends
+          : [
+              {
+                id: `fav-${recipient.id}`,
+                requester_id: currentProfile.id,
+                addressee_id: recipient.id,
+                status: "accepted" as const,
+                created_at: nowIso,
+                updated_at: nowIso,
+                friend: recipient,
+              },
+              ...prev.friends,
+            ];
+        return {
+          ...prev,
+          friends: nextFriends,
+          sentRecommendations: [created, ...prev.sentRecommendations],
+        };
+      });
       onShowToast(t("friends.toastRecSent"));
       return;
     }
 
-    const res = await sendRecommendationAction(input);
+    const res = await sendRecommendationAction({ ...input, message: null });
     if (res.error) throw new Error(res.error);
     onShowToast(t("friends.toastRecSent"));
     await loadOverview();
@@ -715,28 +703,13 @@ export function FriendsView({
     onShowToast(t("friends.toastRemoved"));
   };
 
-  const handleCopyInvite = async () => {
-    const url =
-      typeof window !== "undefined"
-        ? `${window.location.origin}/u/${currentProfile.username}`
-        : `/u/${currentProfile.username}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      onShowToast(
-        t("friends.toastCopiedId", { username: currentProfile.username })
-      );
-    } catch {
-      onShowToast(`@${currentProfile.username}`);
+  const recommendModalCandidates = useMemo(() => {
+    const base = data.friends.map((f) => f.friend);
+    if (recTargetMember && !base.some((f) => f.id === recTargetMember.id)) {
+      return [recTargetMember, ...base];
     }
-  };
-
-  const existingRelationIds = useMemo(() => {
-    const map = new Map<string, "friend" | "incoming" | "outgoing">();
-    for (const f of data.friends) map.set(f.friend.id, "friend");
-    for (const f of data.incomingRequests) map.set(f.friend.id, "incoming");
-    for (const f of data.outgoingRequests) map.set(f.friend.id, "outgoing");
-    return map;
-  }, [data.friends, data.incomingRequests, data.outgoingRequests]);
+    return base;
+  }, [data.friends, recTargetMember]);
 
   return (
     <div className="space-y-4">
@@ -914,20 +887,10 @@ export function FriendsView({
                 <div className="liquid-glass flex flex-col items-center justify-center rounded-[26px] py-12 text-center">
                   <Disc3 className="h-9 w-9 text-white/35" />
                   <p className="mt-2.5 text-xs font-semibold text-white/75">
-                    {data.friends.length === 0
-                      ? t("friends.emptyNoFriends")
+                    {data.friendSongs.length === 0
+                      ? t("friends.emptyFeedOpen")
                       : t("friends.emptyNoDaySongs")}
                   </p>
-                  {data.friends.length === 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setSubTab("manage")}
-                      className="liquid-cta mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold text-white cursor-pointer"
-                    >
-                      <UserPlus className="h-3.5 w-3.5" />
-                      {t("friends.addFriendButton")}
-                    </button>
-                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
@@ -1058,10 +1021,16 @@ export function FriendsView({
                         {/* Compact Footer: Author + Sync + Actions */}
                         <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
                           <div className="flex min-w-0 items-center gap-1.5">
-                            <Link
-                              href={`/u/${song.author.username}`}
-                              onClick={(e) => e.stopPropagation()}
-                              className="group flex min-w-0 items-center gap-1.5"
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setProfileModalMember(song.author);
+                              }}
+                              title={t("friends.viewProfileTitle", {
+                                name: authorName,
+                              })}
+                              className="group flex min-w-0 items-center gap-1.5 text-left cursor-pointer"
                             >
                               <div
                                 className={`flex shrink-0 items-center ${
@@ -1083,7 +1052,7 @@ export function FriendsView({
                               <span className="truncate text-[11px] font-semibold text-white/80 group-hover:text-rose-200">
                                 {displayNames}
                               </span>
-                            </Link>
+                            </button>
 
                             {isSameDayTrackSync ? (
                               <span
@@ -1126,17 +1095,44 @@ export function FriendsView({
                               )}
                             </button>
 
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleAddToMyLog(song, authorName);
-                              }}
-                              className="inline-flex items-center gap-0.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold text-white/90 transition hover:bg-white/20 active:scale-95 cursor-pointer"
-                            >
-                              <Plus className="h-3 w-3" />
-                              {t("friends.logButton")}
-                            </button>
+                            {(() => {
+                              const alreadyLoggedToday = Boolean(
+                                findSameDayDuplicate(mySongs, {
+                                  listened_date: todayIso,
+                                  title: song.title,
+                                  artist: song.artist,
+                                })
+                              );
+                              return (
+                                <button
+                                  type="button"
+                                  disabled={alreadyLoggedToday}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (!alreadyLoggedToday) {
+                                      handleAddToMyLog(song, authorName);
+                                    }
+                                  }}
+                                  className={`inline-flex items-center gap-0.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition active:scale-95 ${
+                                    alreadyLoggedToday
+                                      ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/35 cursor-default"
+                                      : "bg-white/10 text-white/90 hover:bg-white/20 cursor-pointer"
+                                  }`}
+                                >
+                                  {alreadyLoggedToday ? (
+                                    <>
+                                      <Check className="h-3 w-3" />
+                                      {t("recommendations.addedTodayTitle")}
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Plus className="h-3 w-3" />
+                                      {t("friends.logButton")}
+                                    </>
+                                  )}
+                                </button>
+                              );
+                            })()}
                           </div>
                         </div>
                       </article>
@@ -1230,88 +1226,122 @@ export function FriendsView({
           )}
 
           {/* ==============================================================
-              SUB-TAB 2: MANAGE FRIENDS (+ per-friend recommendations)
+              SUB-TAB 2: FAVORITE / RECENT MEMBERS + SEARCH
              ============================================================== */}
           {subTab === "manage" && (
             <div className="space-y-4">
-              {/* Compact Search & ID Copy */}
+              {/* Compact Member Search */}
               <section className="liquid-glass space-y-2.5 rounded-[24px] p-3.5">
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-white/45" />
-                    <input
-                      type="text"
-                      value={userSearchQuery}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setUserSearchQuery(val);
-                        if (val.trim().length < 1) {
-                          setSearchResults([]);
-                        }
-                      }}
-                      placeholder={t("friends.searchPlaceholder")}
-                      className="w-full rounded-full bg-white/10 py-2 pr-8 pl-9 text-xs text-white placeholder-white/45 outline-none ring-1 ring-white/15 focus:ring-rose-400/60"
-                    />
-                    {isSearchingUsers && (
-                      <Loader2 className="absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-rose-300" />
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleCopyInvite}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/12 px-3 py-2 text-[11px] font-semibold text-white/90 hover:bg-white/20 cursor-pointer"
-                    title={t("friends.copyIdTitle", {
-                      username: currentProfile.username,
-                    })}
-                  >
-                    <Copy className="h-3 w-3" />
-                    {t("friends.copyIdButton")}
-                  </button>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-white/45" />
+                  <input
+                    type="text"
+                    value={userSearchQuery}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setUserSearchQuery(val);
+                      if (val.trim().length < 1) {
+                        setSearchResults([]);
+                      }
+                    }}
+                    placeholder={t("friends.searchAllPlaceholder")}
+                    className="w-full rounded-full bg-white/10 py-2 pr-8 pl-9 text-xs text-white placeholder-white/45 outline-none ring-1 ring-white/15 focus:ring-rose-400/60"
+                  />
+                  {isSearchingUsers && (
+                    <Loader2 className="absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-rose-300" />
+                  )}
                 </div>
 
                 {searchResults.length > 0 && (
                   <div className="space-y-1.5 pt-1">
                     {searchResults.map((user) => {
-                      const rel = existingRelationIds.get(user.id);
+                      const isFav = favoriteFriendIds.has(user.id);
+                      const sentTodayToUser = sentTodayRecipientIds.has(user.id);
+                      const userName = user.display_name || user.username;
                       return (
                         <div
                           key={user.id}
                           className="flex items-center justify-between gap-2 rounded-2xl bg-white/[0.07] px-3 py-2"
                         >
-                          <div className="flex min-w-0 items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setProfileModalMember(user)}
+                            className="group flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
+                          >
                             <ProfileAvatar
                               profile={user}
                               className="h-7 w-7 text-[11px]"
                             />
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-bold text-white">
-                                {user.display_name || user.username}
+                              <div className="truncate text-xs font-bold text-white group-hover:text-rose-200">
+                                {userName}
                               </div>
                               <div className="truncate text-[10px] text-white/50">
                                 @{user.username}
                               </div>
                             </div>
-                          </div>
+                          </button>
 
-                          {rel === "friend" ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-200">
-                              <UserCheck className="h-3.5 w-3.5" />
-                            </span>
-                          ) : rel === "outgoing" ? (
-                            <span className="text-[11px] text-white/55">
-                              {t("friends.pendingStatus")}
-                            </span>
-                          ) : (
+                          <div className="flex shrink-0 items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => handleSendFriendRequest(user)}
-                              className="liquid-cta rounded-full px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
+                              onClick={() =>
+                                handleToggleFavorite(user, !isFav)
+                              }
+                              title={
+                                isFav
+                                  ? t("friends.favoriteRemove")
+                                  : t("friends.favoriteAdd")
+                              }
+                              aria-label={
+                                isFav
+                                  ? t("friends.favoriteRemove")
+                                  : t("friends.favoriteAdd")
+                              }
+                              className={`rounded-full p-2 transition cursor-pointer ${
+                                isFav
+                                  ? "bg-amber-400/20 text-amber-200 ring-1 ring-amber-300/40 hover:bg-amber-400/30"
+                                  : "bg-white/10 text-white/70 hover:bg-white/20 hover:text-white"
+                              }`}
                             >
-                              {rel === "incoming"
-                                ? t("friends.acceptButton")
-                                : t("friends.requestButton")}
+                              <Star
+                                className={`h-3.5 w-3.5 ${
+                                  isFav ? "fill-amber-300 text-amber-300" : ""
+                                }`}
+                              />
                             </button>
-                          )}
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (sentTodayToUser) {
+                                  setReceivedModalFriendId(user.id);
+                                  setReceivedModalTab("sent");
+                                  setIsReceivedModalOpen(true);
+                                  return;
+                                }
+                                setRecTargetMember(user);
+                                setIsRecModalOpen(true);
+                              }}
+                              title={
+                                sentTodayToUser
+                                  ? t("friends.sentTodayViewTitle")
+                                  : t("friends.sendRecTitle")
+                              }
+                              aria-label={
+                                sentTodayToUser
+                                  ? t("friends.sentTodayViewTitle")
+                                  : t("friends.sendRecAria")
+                              }
+                              className={`rounded-full p-2 transition cursor-pointer ${
+                                sentTodayToUser
+                                  ? "bg-white/6 text-white/40 hover:bg-white/12 hover:text-white/70"
+                                  : "bg-white/12 text-white/85 hover:bg-white/22"
+                              }`}
+                            >
+                              <Send className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
                       );
                     })}
@@ -1319,81 +1349,15 @@ export function FriendsView({
                 )}
               </section>
 
-              {/* Incoming Requests */}
-              {data.incomingRequests.length > 0 && (
-                <section className="liquid-glass space-y-2 rounded-[24px] p-3.5 ring-1 ring-rose-400/35">
-                  <div className="text-[11px] font-bold text-rose-200">
-                    {t("friends.incomingRequests", {
-                      count: data.incomingRequests.length,
-                    })}
-                  </div>
-                  {data.incomingRequests.map((req) => (
-                    <div
-                      key={req.id}
-                      className="flex items-center justify-between gap-2 rounded-2xl bg-white/[0.07] px-3 py-2"
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <ProfileAvatar
-                          profile={req.friend}
-                          className="h-7 w-7 text-[11px]"
-                        />
-                        <span className="truncate text-xs font-bold text-white">
-                          {req.friend.display_name || req.friend.username}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleRespondRequest(req.id, true)}
-                          className="liquid-cta inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
-                        >
-                          <Check className="h-3 w-3" />
-                          {t("friends.acceptButton")}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRespondRequest(req.id, false)}
-                          className="rounded-full bg-white/10 p-1 text-white/70 hover:bg-white/20 cursor-pointer"
-                          aria-label={t("friends.declineAria")}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </section>
-              )}
-
-              {/* Outgoing Requests */}
-              {data.outgoingRequests.length > 0 && (
-                <section className="liquid-glass space-y-2 rounded-[24px] p-3.5">
-                  <div className="text-[11px] font-bold text-white/55">
-                    {t("friends.outgoingRequests", {
-                      count: data.outgoingRequests.length,
-                    })}
-                  </div>
-                  {data.outgoingRequests.map((req) => (
-                    <div
-                      key={req.id}
-                      className="flex items-center justify-between gap-2 rounded-2xl bg-white/[0.06] px-3 py-2"
-                    >
-                      <span className="truncate text-xs font-bold text-white">
-                        {req.friend.display_name || req.friend.username}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRespondRequest(req.id, false)}
-                        className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-white/70 hover:bg-white/18 cursor-pointer"
-                      >
-                        {t("friends.cancelRequestButton")}
-                      </button>
-                    </div>
-                  ))}
-                </section>
-              )}
-
-              {/* Friends List */}
-              {data.friends.length > 0 && (
+              {/* Favorites & Recent Exchanges List */}
+              {data.friends.length === 0 ? (
+                <div className="liquid-glass flex flex-col items-center justify-center rounded-[26px] px-5 py-12 text-center">
+                  <Star className="h-8 w-8 text-white/30" />
+                  <p className="mt-2.5 max-w-xs text-xs leading-relaxed font-semibold text-white/65">
+                    {t("friends.emptyFavoritesHint")}
+                  </p>
+                </div>
+              ) : (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {data.friends.map((item) => {
                     const f = item.friend;
@@ -1419,7 +1383,7 @@ export function FriendsView({
                         {/* Tap avatar/name to open FriendProfileModal */}
                         <button
                           type="button"
-                          onClick={() => setProfileModalFriendshipId(item.id)}
+                          onClick={() => setProfileModalMember(f)}
                           title={t("friends.viewProfileTitle", { name })}
                           className="group flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
                         >
@@ -1445,7 +1409,7 @@ export function FriendsView({
                           </div>
                         </button>
 
-                        {/* Option A: 🎁 = received/sent history, ✈️ = send 1 song/day (or view today's sent) */}
+                        {/* 🎁 = received/sent history, ✈️ = send 1 song/day (or view today's sent) */}
                         <div className="flex shrink-0 items-center gap-1.5">
                           {hasRecHistory && (
                             <button
@@ -1492,7 +1456,7 @@ export function FriendsView({
                                     setIsReceivedModalOpen(true);
                                     return;
                                   }
-                                  setRecTargetFriendId(f.id);
+                                  setRecTargetMember(f);
                                   setIsRecModalOpen(true);
                                 }}
                                 title={
@@ -1581,19 +1545,18 @@ export function FriendsView({
       />
 
       {(() => {
-        const activeFriendship = data.friends.find(
-          (f) => f.id === profileModalFriendshipId
-        );
-        const activeFriend = activeFriendship?.friend ?? null;
+        const activeFriend = profileModalMember;
         const activeLatestSong = activeFriend
           ? data.friendSongs.find((s) => s.user_id === activeFriend.id) ?? null
           : null;
         return (
           <FriendProfileModal
-            isOpen={Boolean(activeFriendship)}
+            isOpen={Boolean(activeFriend)}
             suspendEscape={isSongDetailOpen}
-            friendshipId={activeFriendship?.id ?? null}
             friend={activeFriend}
+            isFavorite={
+              activeFriend ? favoriteFriendIds.has(activeFriend.id) : false
+            }
             latestSong={activeLatestSong}
             tasteMatch={
               activeFriend ? tasteMatches.get(activeFriend.id) ?? null : null
@@ -1603,7 +1566,7 @@ export function FriendsView({
             }
             playingSongId={playingSongId}
             isAudioPlaying={isAudioPlaying}
-            onClose={() => setProfileModalFriendshipId(null)}
+            onClose={() => setProfileModalMember(null)}
             onSelectSong={(song) => onSelectFriendSong?.(song)}
             onPlaySong={(song) => handlePlaySong(song)}
             onAddToLog={(song) =>
@@ -1614,31 +1577,28 @@ export function FriendsView({
                   t("common.friendFallback")
               )
             }
-            onOpenRecommend={(friendId) => {
-              if (sentTodayRecipientIds.has(friendId)) {
-                setReceivedModalFriendId(friendId);
+            onOpenRecommend={(member) => {
+              if (sentTodayRecipientIds.has(member.id)) {
+                setReceivedModalFriendId(member.id);
                 setReceivedModalTab("sent");
                 setIsReceivedModalOpen(true);
                 return;
               }
-              setRecTargetFriendId(friendId);
+              setRecTargetMember(member);
               setIsRecModalOpen(true);
             }}
             onOpenSyncCard={() => {
-              if (activeFriend) setSyncCardFriendId(activeFriend.id);
+              if (activeFriend) setSyncCardMember(activeFriend);
             }}
-            onRemoveFriend={handleRemoveFriend}
+            onToggleFavorite={handleToggleFavorite}
           />
         );
       })()}
 
       {(() => {
-        const targetFriend = syncCardFriendId
-          ? data.friends.find((f) => f.friend.id === syncCardFriendId)?.friend ??
-            null
-          : null;
-        const targetMatch = syncCardFriendId
-          ? tasteMatches.get(syncCardFriendId) ?? null
+        const targetFriend = syncCardMember;
+        const targetMatch = targetFriend
+          ? tasteMatches.get(targetFriend.id) ?? null
           : null;
         return (
           <SyncShareCardModal
@@ -1647,16 +1607,16 @@ export function FriendsView({
                 ? { me: currentProfile, friend: targetFriend, match: targetMatch }
                 : null
             }
-            onClose={() => setSyncCardFriendId(null)}
+            onClose={() => setSyncCardMember(null)}
           />
         );
       })()}
 
       <RecommendSongModal
         isOpen={isRecModalOpen}
-        friends={data.friends.map((f) => f.friend)}
+        friends={recommendModalCandidates}
         mySongs={mySongs}
-        initialRecipientId={recTargetFriendId}
+        initialRecipientId={recTargetMember?.id ?? null}
         sentTodayRecipientIds={sentTodayRecipientIds}
         onClose={() => setIsRecModalOpen(false)}
         onSubmit={handleSendRecommendation}

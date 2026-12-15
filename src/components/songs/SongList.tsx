@@ -64,6 +64,14 @@ import {
 } from "@/lib/musicQuiz";
 import { createClient } from "@/lib/supabase/client";
 import { exportSongsToExcel, parseExcelSongs } from "@/lib/excel";
+import {
+  buildTrackCountMap,
+  findSameDayDuplicate,
+  findTrackHistory,
+  getLatestRatedFavorites,
+  getSongTrackKey,
+  groupSongsByTrack,
+} from "@/lib/songTrack";
 import { AccountMenuModal, ProfileAvatar } from "./AccountMenuModal";
 import { SongCard } from "./SongCard";
 import { SongDetailModal } from "./SongDetailModal";
@@ -453,10 +461,14 @@ export function SongList({
       .map(([tag]) => tag);
   }, [songs]);
 
-  const favoritesCount = useMemo(
-    () => songs.filter((s) => (s.rating ?? 0) >= 4).length,
+  const trackCountMap = useMemo(() => buildTrackCountMap(songs), [songs]);
+
+  const latestFavoriteSongs = useMemo(
+    () => getLatestRatedFavorites(songs).all.map((e) => e.song),
     [songs]
   );
+
+  const favoritesCount = latestFavoriteSongs.length;
 
   // Period-filtered songs
   const monthSongs = useMemo(
@@ -511,6 +523,11 @@ export function SongList({
     return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
   }, [filteredSongs]);
 
+  const galleryTracks = useMemo(
+    () => groupSongsByTrack(filteredSongs),
+    [filteredSongs]
+  );
+
   const missingArtworkCount = useMemo(
     () => songs.filter((s) => !s.artwork_url).length,
     [songs]
@@ -527,16 +544,19 @@ export function SongList({
       activeSection === "day"
         ? activeSpotlightSongs
         : activeSection === "favorites"
-        ? songs
-            .filter((s) => (s.rating ?? 0) >= 4)
-            .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+        ? latestFavoriteSongs
+        : activeSection === "library" && viewMode === "gallery"
+        ? galleryTracks.map((g) => g.representative)
         : filteredSongs;
     const withPreview = source.filter((s) => Boolean(s.preview_url));
     if (withPreview.length > 0) return withPreview;
     return songs.filter((s) => Boolean(s.preview_url));
   }, [
     activeSection,
+    viewMode,
     activeSpotlightSongs,
+    latestFavoriteSongs,
+    galleryTracks,
     filteredSongs,
     songs,
     externalQueue,
@@ -634,6 +654,44 @@ export function SongList({
     Boolean(activeSelectedFriendSong) ||
     Boolean(activeSelectedDiscoverSong);
 
+  const selectedOwnHistory = useMemo(() => {
+    if (
+      !activeSelectedSong ||
+      activeSelectedFriendSong ||
+      activeSelectedDiscoverSong
+    ) {
+      return [];
+    }
+    return findTrackHistory(songs, activeSelectedSong);
+  }, [
+    activeSelectedSong,
+    activeSelectedFriendSong,
+    activeSelectedDiscoverSong,
+    songs,
+  ]);
+
+  const isSelectedAlreadyLoggedToday = useMemo(() => {
+    if (
+      !activeSelectedSong ||
+      (!activeSelectedFriendSong && !activeSelectedDiscoverSong)
+    ) {
+      return false;
+    }
+    return Boolean(
+      findSameDayDuplicate(songs, {
+        listened_date: todayIso,
+        title: activeSelectedSong.title,
+        artist: activeSelectedSong.artist,
+      })
+    );
+  }, [
+    activeSelectedSong,
+    activeSelectedFriendSong,
+    activeSelectedDiscoverSong,
+    songs,
+    todayIso,
+  ]);
+
   const handleSelectOwnSong = (song: SongLog) => {
     setSelectedFriendGroup([]);
     setSelectedSong(song);
@@ -718,6 +776,10 @@ export function SongList({
 
   // CRUD handlers
   const handleSaveSong = async (input: SongLogInput, editingId?: string) => {
+    if (findSameDayDuplicate(songs, input, editingId)) {
+      throw new Error(t("errors.sameDayDuplicate"));
+    }
+
     if (mode === "supabase") {
       if (editingId) {
         const res = await updateSongAction(editingId, input);
@@ -764,6 +826,11 @@ export function SongList({
   };
 
   const handleQuickAddRecommended = async (input: SongLogInput) => {
+    if (findSameDayDuplicate(songs, input)) {
+      showToast(t("songs.toastAlreadyRecordedToday", { title: input.title }));
+      return;
+    }
+
     if (mode === "supabase") {
       const res = await createSongAction(input);
       if (res.error) {
@@ -878,14 +945,15 @@ export function SongList({
       }
 
       const existingKeys = new Set(
-        songs.map((s) => `${s.listened_date}::${s.title.trim().toLowerCase()}`)
+        songs.map((s) => `${s.listened_date}::${getSongTrackKey(s)}`)
       );
-      const fresh = imported.filter(
-        (item) =>
-          !existingKeys.has(
-            `${item.listened_date}::${item.title.trim().toLowerCase()}`
-          )
-      );
+      const fresh: SongLogInput[] = [];
+      for (const item of imported) {
+        const key = `${item.listened_date}::${getSongTrackKey(item)}`;
+        if (existingKeys.has(key)) continue;
+        existingKeys.add(key);
+        fresh.push(item);
+      }
 
       if (fresh.length === 0) {
         showToast(t("songs.toastAllAlreadyRegistered"));
@@ -1887,6 +1955,7 @@ export function SongList({
                             song={song}
                             viewMode="date"
                             indexInDay={idx}
+                            repeatCount={trackCountMap.get(getSongTrackKey(song))}
                             isCurrentlyPlaying={
                               playingSongId === song.id && isAudioPlaying
                             }
@@ -1901,13 +1970,15 @@ export function SongList({
               ) : (
                 <div className="liquid-glass rounded-[28px] p-4 sm:p-6">
                   <div className="grid grid-cols-2 gap-x-3.5 gap-y-5 sm:grid-cols-3 md:grid-cols-4">
-                    {filteredSongs.map((song) => (
+                    {galleryTracks.map((group) => (
                       <SongCard
-                        key={song.id}
-                        song={song}
+                        key={group.key}
+                        song={group.representative}
                         viewMode="gallery"
+                        repeatCount={group.count}
                         isCurrentlyPlaying={
-                          playingSongId === song.id && isAudioPlaying
+                          group.logs.some((l) => l.id === playingSongId) &&
+                          isAudioPlaying
                         }
                         onSelect={handleSelectOwnSong}
                         onQuickPlay={handleQuickPlay}
@@ -2169,6 +2240,11 @@ export function SongList({
           selectedFriendGroup.length > 1 ? selectedFriendGroup : undefined
         }
         onSelectGroupSong={(nextSong) => setSelectedSong(nextSong)}
+        historySongs={
+          selectedOwnHistory.length > 1 ? selectedOwnHistory : undefined
+        }
+        onSelectHistorySong={(nextSong) => setSelectedSong(nextSong)}
+        isAlreadyLoggedToday={isSelectedAlreadyLoggedToday}
         reaction={
           activeSelectedFriendSong
             ? (() => {
@@ -2363,11 +2439,13 @@ export function SongList({
         <SongFormModal
           isOpen={isFormOpen}
           editingSong={editingSong}
+          existingSongs={songs}
           defaultDate={defaultFormDate}
           onClose={() => {
             setIsFormOpen(false);
             setEditingSong(null);
           }}
+          onSwitchToEdit={(existing) => setEditingSong(existing)}
           onSubmit={handleSaveSong}
         />
       )}

@@ -8,6 +8,7 @@ interface SongCardProps {
   song: SongLog;
   viewMode: ViewMode | "immersive";
   indexInDay?: number;
+  repeatCount?: number;
   isCurrentlyPlaying?: boolean;
   onSelect: (song: SongLog) => void;
   onQuickPlay?: (song: SongLog) => void;
@@ -45,6 +46,7 @@ export function SongCard({
   song,
   viewMode,
   indexInDay,
+  repeatCount,
   isCurrentlyPlaying = false,
   onSelect,
   onQuickPlay,
@@ -107,6 +109,17 @@ export function SongCard({
 
           {/* Subtle glass top-edge specular sheen */}
           <div className="pointer-events-none absolute inset-0 rounded-[20px] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.3)] sm:rounded-[22px]" />
+
+          {/* Repeat count badge when grouped (e.g. Gallery) */}
+          {repeatCount && repeatCount > 1 && (
+            <div
+              data-keep-light-text
+              title={t("songs.repeatCountTitle", { count: repeatCount })}
+              className="pointer-events-none absolute top-2 right-2 inline-flex items-center rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white ring-1 ring-white/25 backdrop-blur-md tabular-nums"
+            >
+              ×{repeatCount}
+            </div>
+          )}
 
           {/* Hover-only (or active-playing) Liquid Glass Play button */}
           {song.preview_url && (
@@ -269,6 +282,14 @@ export function SongCard({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        {repeatCount && repeatCount > 1 && (
+          <span
+            title={t("songs.repeatCountTitle", { count: repeatCount })}
+            className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-white/75 ring-1 ring-white/15 tabular-nums"
+          >
+            ×{repeatCount}
+          </span>
+        )}
         {song.memo && (
           <span
             className="hidden text-white/60 sm:inline-flex"

@@ -10,6 +10,7 @@ import {
   Disc3,
   Globe,
   Headphones,
+  History,
   Lock,
   Music2,
   Pencil,
@@ -36,6 +37,9 @@ interface SongDetailModalProps {
   author?: Profile | null;
   groupSongs?: FriendSongLog[];
   onSelectGroupSong?: (song: FriendSongLog) => void;
+  historySongs?: SongLog[];
+  onSelectHistorySong?: (song: SongLog) => void;
+  isAlreadyLoggedToday?: boolean;
   reaction?: { count: number; reactedByMe: boolean } | null;
   onToggleReaction?: (song: SongLog) => void;
   onAddToMyLog?: (song: SongLog) => Promise<void> | void;
@@ -65,6 +69,9 @@ export function SongDetailModal({
   author = null,
   groupSongs,
   onSelectGroupSong,
+  historySongs,
+  onSelectHistorySong,
+  isAlreadyLoggedToday = false,
   reaction = null,
   onToggleReaction,
   onAddToMyLog,
@@ -160,8 +167,11 @@ export function SongDetailModal({
   };
 
   const isDiscover = variant === "discover";
-  const isAddedToMyLog = addedSongId === song.id;
+  const isAddedToMyLog = isAlreadyLoggedToday || addedSongId === song.id;
   const hasGroupTabs = Boolean(!isDiscover && groupSongs && groupSongs.length > 1);
+  const hasHistoryTabs = Boolean(
+    !isDiscover && !hasGroupTabs && historySongs && historySongs.length > 1
+  );
 
   return (
     <div
@@ -260,6 +270,43 @@ export function SongDetailModal({
                   </span>
                 </Link>
               ) : null}
+            </div>
+          )}
+
+          {/* Own Track History Switcher (when logged on multiple dates) */}
+          {hasHistoryTabs && historySongs && (
+            <div className="mb-4 pr-10">
+              <div className="mb-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
+                <History className="h-3.5 w-3.5 text-rose-400" />
+                <span>
+                  {t("detail.historyHeading", { count: historySongs.length })}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {historySongs.map((item) => {
+                  const isActive = item.id === song.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectHistorySong?.(item)}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold transition tabular-nums cursor-pointer ${
+                        isActive
+                          ? "bg-rose-500/25 text-white ring-1 ring-rose-400/55"
+                          : "bg-white/[0.08] text-white/70 hover:bg-white/15 hover:text-white"
+                      }`}
+                    >
+                      <span>{item.listened_date}</span>
+                      {item.rating ? (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-200">
+                          <Star className="h-2.5 w-2.5 fill-amber-300 text-amber-300" />
+                          {item.rating}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -600,8 +647,8 @@ export function SongDetailModal({
                   <button
                     type="button"
                     onClick={handleAddToMyLog}
-                    disabled={isAddingToLog}
-                    className={`inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition active:scale-95 disabled:opacity-60 cursor-pointer sm:w-auto ${
+                    disabled={isAddingToLog || isAddedToMyLog}
+                    className={`inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition active:scale-95 disabled:opacity-70 cursor-pointer sm:w-auto ${
                       isAddedToMyLog
                         ? "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/40"
                         : "liquid-cta text-white"

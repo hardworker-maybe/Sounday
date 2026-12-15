@@ -12,7 +12,7 @@ import {
   Send,
   Share2,
   Sparkles,
-  UserMinus,
+  Star,
   X,
 } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
@@ -24,8 +24,8 @@ import { ExternalMusicLinks } from "@/components/songs/ExternalMusicLinks";
 interface FriendProfileModalProps {
   isOpen: boolean;
   suspendEscape?: boolean;
-  friendshipId: string | null;
   friend: Profile | null;
+  isFavorite: boolean;
   latestSong: FriendSongLog | null;
   tasteMatch: FriendTasteMatch | null;
   hasSentRecommendationToday: boolean;
@@ -41,9 +41,9 @@ interface FriendProfileModalProps {
     preview_url: string | null;
     external_url: string | null;
   }) => void;
-  onOpenRecommend: (friendId: string) => void;
+  onOpenRecommend: (friend: Profile) => void;
   onOpenSyncCard: () => void;
-  onRemoveFriend: (friendshipId: string, name: string) => void;
+  onToggleFavorite: (friend: Profile, nextFavorite: boolean) => void;
 }
 
 function formatShortSlashDate(iso: string): string {
@@ -78,8 +78,8 @@ function favoriteToPlayableSong(
 export function FriendProfileModal({
   isOpen,
   suspendEscape = false,
-  friendshipId,
   friend,
+  isFavorite,
   latestSong,
   tasteMatch,
   hasSentRecommendationToday,
@@ -91,16 +91,14 @@ export function FriendProfileModal({
   onAddToLog,
   onOpenRecommend,
   onOpenSyncCard,
-  onRemoveFriend,
+  onToggleFavorite,
 }: FriendProfileModalProps) {
   const { locale, t } = useI18n();
-  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [showAllSync, setShowAllSync] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     queueMicrotask(() => {
-      setConfirmingRemove(false);
       setShowAllSync(false);
     });
   }, [isOpen]);
@@ -114,7 +112,7 @@ export function FriendProfileModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, suspendEscape, onClose]);
 
-  if (!isOpen || !friend || !friendshipId) return null;
+  if (!isOpen || !friend) return null;
 
   const name = friend.display_name || friend.username;
   const featuredFavorite = friend.favorite_song ?? null;
@@ -430,7 +428,7 @@ export function FriendProfileModal({
               type="button"
               onClick={() => {
                 onClose();
-                onOpenRecommend(friend.id);
+                onOpenRecommend(friend);
               }}
               className={`flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-bold transition cursor-pointer ${
                 hasSentRecommendationToday
@@ -446,43 +444,26 @@ export function FriendProfileModal({
           </div>
         </div>
 
-        {/* Footer: Remove Friend with Confirmation */}
+        {/* Footer: Favorite / Pin Toggle */}
         <div className="border-t border-white/10 px-5 py-3">
-          {confirmingRemove ? (
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-rose-200">
-                {t("friends.unfriendConfirm", { name })}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onRemoveFriend(friendshipId, name);
-                    onClose();
-                  }}
-                  className="rounded-full bg-rose-500 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-400 cursor-pointer"
-                >
-                  {t("friends.unfriendConfirmYes")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmingRemove(false)}
-                  className="rounded-full bg-white/12 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/20 cursor-pointer"
-                >
-                  {t("friends.unfriendConfirmNo")}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmingRemove(true)}
-              className="flex w-full items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-semibold text-white/45 transition hover:bg-white/[0.06] hover:text-rose-200 cursor-pointer"
-            >
-              <UserMinus className="h-3.5 w-3.5" />
-              {t("friends.unfriendButton")}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => onToggleFavorite(friend, !isFavorite)}
+            className={`flex w-full items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition cursor-pointer ${
+              isFavorite
+                ? "bg-amber-400/15 text-amber-200 ring-1 ring-amber-300/35 hover:bg-amber-400/22"
+                : "bg-white/10 text-white/80 hover:bg-white/16 hover:text-white"
+            }`}
+          >
+            <Star
+              className={`h-3.5 w-3.5 ${
+                isFavorite ? "fill-amber-300 text-amber-300" : ""
+              }`}
+            />
+            {isFavorite
+              ? t("friends.favoriteRemove")
+              : t("friends.favoriteAdd")}
+          </button>
         </div>
       </div>
     </div>

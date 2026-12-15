@@ -118,6 +118,14 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: "Sounday",
     title: t("meta.title"),
     description: t("meta.description"),
+    robots: {
+      index: false,
+      follow: false,
+      googleBot: {
+        index: false,
+        follow: false,
+      },
+    },
     appleWebApp: {
       capable: true,
       statusBarStyle: "black-translucent",

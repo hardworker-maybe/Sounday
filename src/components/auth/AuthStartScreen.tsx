@@ -4,8 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  KeyRound,
   Loader2,
   Lock,
+  LogIn,
   Mail,
   Sparkles,
   User,
@@ -14,12 +18,15 @@ import {
 import { SoundayIcon } from "@/components/brand/SoundayIcon";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
+import { verifyInvitePassphraseAction } from "@/lib/actions/auth";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 interface AuthStartScreenProps {
   defaultTab?: "login" | "signup";
 }
+
+type AuthStep = "invite" | "register" | "guest" | "login";
 
 export function AuthStartScreen({
   defaultTab = "signup",
@@ -28,8 +35,12 @@ export function AuthStartScreen({
   const { t } = useI18n();
   const configured = isSupabaseConfigured();
 
-  const [tab, setTab] = useState<"login" | "signup">(defaultTab);
-  const [guestStep, setGuestStep] = useState(false);
+  const [step, setStep] = useState<AuthStep>(
+    defaultTab === "login" ? "login" : "invite"
+  );
+  const [passphrase, setPassphrase] = useState("");
+  const [isVerifyingInvite, setIsVerifyingInvite] = useState(false);
+
   const [guestNickname, setGuestNickname] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -42,9 +53,29 @@ export function AuthStartScreen({
     text: string;
   } | null>(null);
 
-  const handleOpenGuestStep = () => {
+  const handleVerifyInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
     setMessage(null);
-    setGuestStep(true);
+
+    if (!passphrase.trim()) {
+      setMessage({ type: "error", text: t("auth.inviteInvalid") });
+      return;
+    }
+
+    setIsVerifyingInvite(true);
+    try {
+      const res = await verifyInvitePassphraseAction(passphrase);
+      if (res.ok) {
+        setStep("register");
+        setMessage(null);
+      } else {
+        setMessage({ type: "error", text: t("auth.inviteInvalid") });
+      }
+    } catch {
+      setMessage({ type: "error", text: t("auth.inviteInvalid") });
+    } finally {
+      setIsVerifyingInvite(false);
+    }
   };
 
   const handleGuestStart = async (e: React.FormEvent) => {
@@ -113,7 +144,7 @@ export function AuthStartScreen({
 
     setIsLoading(true);
     try {
-      if (tab === "login") {
+      if (step === "login") {
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
@@ -164,7 +195,7 @@ export function AuthStartScreen({
     }
   };
 
-  const busy = isLoading || isGuestLoading;
+  const busy = isLoading || isGuestLoading || isVerifyingInvite;
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
@@ -194,14 +225,91 @@ export function AuthStartScreen({
             </div>
           )}
 
-          {guestStep ? (
+          {/* STEP 1: Invite Passphrase Gate */}
+          {step === "invite" && (
+            <div className="space-y-5">
+              <div className="text-center">
+                <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/18 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-rose-200 ring-1 ring-rose-400/35">
+                  <KeyRound className="h-3 w-3" />
+                  {t("auth.inviteBadge")}
+                </span>
+                <h2 className="mt-2.5 text-base font-bold text-white">
+                  {t("auth.inviteTitle")}
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-white/55">
+                  {t("auth.inviteSubtitle")}
+                </p>
+              </div>
+
+              <form onSubmit={handleVerifyInvite} className="space-y-4">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-white/75">
+                    {t("auth.inviteLabel")}
+                  </label>
+                  <div className="relative">
+                    <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
+                    <input
+                      type="text"
+                      value={passphrase}
+                      onChange={(e) => {
+                        setPassphrase(e.target.value);
+                        if (message) setMessage(null);
+                      }}
+                      placeholder={t("auth.invitePlaceholder")}
+                      autoComplete="off"
+                      autoFocus
+                      required
+                      className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-3 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {message && (
+                  <p className="rounded-xl bg-red-500/15 px-3.5 py-2.5 text-xs leading-relaxed text-red-300">
+                    {message.text}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={busy || !configured || !passphrase.trim()}
+                  className="liquid-cta flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold text-white shadow-lg shadow-rose-500/25 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+                >
+                  {isVerifyingInvite ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ArrowRight className="h-4 w-4" />
+                  )}
+                  {t("auth.inviteSubmit")}
+                </button>
+              </form>
+
+              <div className="border-t border-white/10 pt-4 text-center">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setStep("login");
+                    setMessage(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/65 transition hover:text-white cursor-pointer"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  {t("auth.alreadyHaveAccount")}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 2A: Guest Nickname */}
+          {step === "guest" && (
             <form onSubmit={handleGuestStart} className="space-y-4">
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => {
-                    setGuestStep(false);
+                    setStep("register");
                     setMessage(null);
                   }}
                   aria-label={t("common.back")}
@@ -266,13 +374,37 @@ export function AuthStartScreen({
                 {t("auth.guestNicknameSubmit")}
               </button>
             </form>
-          ) : (
+          )}
+
+          {/* STEP 2B: Unlocked Registration (Guest or Email Signup) */}
+          {step === "register" && (
             <>
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-200 ring-1 ring-emerald-400/30">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {t("auth.inviteVerified")}
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setStep("invite");
+                    setMessage(null);
+                  }}
+                  className="text-[11px] font-semibold text-white/55 hover:text-white cursor-pointer"
+                >
+                  {t("common.back")}
+                </button>
+              </div>
+
               {/* Primary Action: Continue as Guest */}
               <div className="mb-5">
                 <button
                   type="button"
-                  onClick={handleOpenGuestStep}
+                  onClick={() => {
+                    setMessage(null);
+                    setStep("guest");
+                  }}
                   disabled={busy || !configured}
                   className="liquid-cta flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold text-white shadow-lg shadow-rose-500/25 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50 cursor-pointer"
                 >
@@ -295,73 +427,35 @@ export function AuthStartScreen({
                 <div className="flex-1 border-t border-white/10" />
               </div>
 
-              {/* Tab switcher */}
-              <div className="mb-4 grid grid-cols-2 rounded-2xl border border-white/10 bg-white/[0.03] p-1">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setTab("signup");
-                    setMessage(null);
-                  }}
-                  className={`rounded-xl py-2 text-xs font-semibold transition cursor-pointer ${
-                    tab === "signup"
-                      ? "bg-white text-zinc-950"
-                      : "text-white/55 hover:text-white"
-                  }`}
-                >
-                  {t("auth.signupTab")}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setTab("login");
-                    setMessage(null);
-                  }}
-                  className={`rounded-xl py-2 text-xs font-semibold transition cursor-pointer ${
-                    tab === "login"
-                      ? "bg-white text-zinc-950"
-                      : "text-white/55 hover:text-white"
-                  }`}
-                >
-                  {t("auth.loginTab")}
-                </button>
-              </div>
-
               <form onSubmit={handleEmailSubmit} className="space-y-3.5">
-                {tab === "signup" && (
-                  <>
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-white/75">
-                        {t("auth.handleLabel")}
-                      </label>
-                      <div className="relative">
-                        <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
-                        <input
-                          type="text"
-                          value={username}
-                          onChange={(e) => setUsername(e.target.value)}
-                          placeholder={t("auth.handlePlaceholder")}
-                          required
-                          className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-white/75">
-                        {t("auth.nicknameLabel")}
-                      </label>
-                      <input
-                        type="text"
-                        value={displayName}
-                        onChange={(e) => setDisplayName(e.target.value)}
-                        placeholder={t("auth.nicknamePlaceholder")}
-                        className="w-full rounded-2xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
-                      />
-                    </div>
-                  </>
-                )}
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-white/75">
+                    {t("auth.handleLabel")}
+                  </label>
+                  <div className="relative">
+                    <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder={t("auth.handlePlaceholder")}
+                      required
+                      className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-white/75">
+                    {t("auth.nicknameLabel")}
+                  </label>
+                  <input
+                    type="text"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder={t("auth.nicknamePlaceholder")}
+                    className="w-full rounded-2xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
+                  />
+                </div>
 
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-white/75">
@@ -420,10 +514,110 @@ export function AuthStartScreen({
                   ) : (
                     <UserPlus className="h-4 w-4" />
                   )}
-                  {tab === "login" ? t("auth.loginSubmit") : t("auth.signupSubmit")}
+                  {t("auth.signupSubmit")}
                 </button>
               </form>
             </>
+          )}
+
+          {/* RETURNING USER LOGIN */}
+          {step === "login" && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setStep("invite");
+                    setMessage(null);
+                  }}
+                  aria-label={t("common.back")}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/75 transition hover:bg-white/20 hover:text-white disabled:opacity-50 cursor-pointer"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
+                <h2 className="text-sm font-bold text-white">
+                  {t("auth.loginTab")}
+                </h2>
+              </div>
+
+              <form onSubmit={handleEmailSubmit} className="space-y-3.5">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-white/75">
+                    {t("auth.emailLabel")}
+                  </label>
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder={t("auth.emailPlaceholder")}
+                      required
+                      autoFocus
+                      className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-white/75">
+                    {t("auth.passwordLabel")}
+                  </label>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={t("auth.passwordPlaceholder")}
+                      minLength={6}
+                      required
+                      className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {message && (
+                  <p
+                    className={`rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                      message.type === "error"
+                        ? "bg-red-500/15 text-red-300"
+                        : "bg-emerald-500/15 text-emerald-300"
+                    }`}
+                  >
+                    {message.text}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={busy || !configured}
+                  className="liquid-cta flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold text-white shadow-lg shadow-rose-500/25 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+                >
+                  {isLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <LogIn className="h-4 w-4" />
+                  )}
+                  {t("auth.loginSubmit")}
+                </button>
+              </form>
+
+              <div className="border-t border-white/10 pt-4 text-center">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setStep("invite");
+                    setMessage(null);
+                  }}
+                  className="text-xs font-semibold text-white/60 transition hover:text-white cursor-pointer"
+                >
+                  {t("auth.firstTimeInvite")}
+                </button>
+              </div>
+            </div>
           )}
         </div>
       </div>
