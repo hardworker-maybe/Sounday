@@ -85,6 +85,13 @@ export const zh: Messages = {
     guestStartButton: "以访客身份开始（免注册）",
     guestNoteLine1: "系统会自动分配 ID，好友功能也可立即使用。",
     guestNoteLine2: "随时可以修改 ID、昵称，或绑定邮箱保存数据。",
+    guestNicknameTitle: "先取一个昵称吧",
+    guestNicknameSubtitle:
+      "将显示在个人主页与好友列表中，之后随时可以修改。",
+    guestNicknameRequired: "请输入昵称。",
+    guestNicknameSubmit: "使用这个名字开始",
+    guestNicknameHint:
+      "系统会自动生成 @ID，之后也可以随时绑定邮箱同步数据。",
     anonymousDisabledError:
       "如需使用访客模式，请在 Supabase 后台的 Authentication > Providers 中开启「Anonymous Sign-Ins」。",
     guestCreateError: "创建访客账号失败",
@@ -115,6 +122,8 @@ export const zh: Messages = {
     cloudSyncConnected: "云端同步已开启",
     linkEmailCtaTitle: "绑定邮箱账号",
     linkEmailCtaDesc: "保护听歌记录，换设备也能无缝同步",
+    guestRetentionNote:
+      "未绑定访客长期未操作将自动清理（无记录无好友 7 天 / 仅一项 90 天 / 两者皆有 360 天）。",
     editProfile: "修改 ID 与昵称",
     favoriteSong: "主页招牌曲",
     useCoverAsAvatar: "将封面设为头像",
@@ -373,7 +382,7 @@ export const zh: Messages = {
     reactionListened: "听过啦",
     logButton: "记下",
     everyoneTopRated: "大家的 ★4–5 推荐",
-    searchPlaceholder: "输入 @ID 搜索好友",
+    searchPlaceholder: "输入 @ID 或昵称搜索好友",
     copyIdTitle: "复制 @{username}",
     copyIdButton: "复制 ID",
     pendingStatus: "等待通过",

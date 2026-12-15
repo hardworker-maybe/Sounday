@@ -28,12 +28,27 @@ export default async function HomePage() {
             .order("created_at", { ascending: false }),
         ]);
 
+        const typedProfile = profile as Profile | null;
+        if (typedProfile && "last_active_at" in typedProfile) {
+          const lastActiveMs = typedProfile.last_active_at
+            ? Date.parse(typedProfile.last_active_at)
+            : 0;
+          const twelveHoursMs = 12 * 60 * 60 * 1000;
+          if (!Number.isFinite(lastActiveMs) || Date.now() - lastActiveMs > twelveHoursMs) {
+            await supabase
+              .from("profiles")
+              .update({ last_active_at: new Date().toISOString() })
+              .eq("id", user.id);
+          }
+        }
+
         const { t } = await getServerI18n();
         const fallbackProfile: Profile = {
           id: user.id,
           username: `guest_${user.id.replace(/-/g, "").slice(0, 8)}`,
           display_name: user.is_anonymous ? t("common.guest") : "Sounday",
           is_public: true,
+          is_anonymous: Boolean(user.is_anonymous),
           created_at: user.created_at ?? new Date().toISOString(),
         };
 
@@ -42,7 +57,7 @@ export default async function HomePage() {
             mode="supabase"
             isSupabaseReady={true}
             isAnonymous={Boolean(user.is_anonymous)}
-            profile={(profile as Profile | null) ?? fallbackProfile}
+            profile={typedProfile ?? fallbackProfile}
             initialSongs={(songs as SongLog[] | null) ?? []}
           />
         );

@@ -89,6 +89,13 @@ export const en: Messages = {
       "Get an instant handle and start using Friends right away.",
     guestNoteLine2:
       "You can customize your handle, nickname, or link an email anytime.",
+    guestNicknameTitle: "Choose your nickname",
+    guestNicknameSubtitle:
+      "This is shown on your profile and to friends. You can change it anytime.",
+    guestNicknameRequired: "Please enter a nickname.",
+    guestNicknameSubmit: "Start with this name",
+    guestNicknameHint:
+      "Your @handle is generated automatically, and you can link an email anytime later.",
     anonymousDisabledError:
       'To use Guest mode, enable "Anonymous Sign-Ins" under Authentication > Providers in your Supabase dashboard.',
     guestCreateError: "Failed to create a guest account",
@@ -121,6 +128,8 @@ export const en: Messages = {
     cloudSyncConnected: "Cloud Sync Active",
     linkEmailCtaTitle: "Link an email address",
     linkEmailCtaDesc: "Back up your logs and access them on other devices",
+    guestRetentionNote:
+      "Unlinked guest accounts are auto-deleted after inactivity (7d if empty, 90d with songs or friends, 360d with both).",
     editProfile: "Edit handle & nickname",
     favoriteSong: "Favorite track",
     useCoverAsAvatar: "Use cover art as avatar",
@@ -381,7 +390,7 @@ export const en: Messages = {
     reactionListened: "Listened",
     logButton: "Log",
     everyoneTopRated: "Friends' ★4–5 Picks",
-    searchPlaceholder: "Search friends by @handle",
+    searchPlaceholder: "Search friends by @handle or name",
     copyIdTitle: "Copy @{username}",
     copyIdButton: "Copy ID",
     pendingStatus: "Pending",

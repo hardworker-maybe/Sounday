@@ -86,6 +86,13 @@ export const ja = {
     guestNoteLine1: "自動でIDを発行し、フレンド機能もすぐ使えます。",
     guestNoteLine2:
       "ハンドル・ニックネーム変更やメール連携は後からいつでも可能です。",
+    guestNicknameTitle: "まずはニックネームを決めよう",
+    guestNicknameSubtitle:
+      "マイページやフレンド画面に表示される名前です。あとからいつでも変更できます。",
+    guestNicknameRequired: "ニックネームを入力してください。",
+    guestNicknameSubmit: "この名前で始める",
+    guestNicknameHint:
+      "英数字のハンドル（@ID）は自動で発行されます。メール連携も後からいつでも可能です。",
     anonymousDisabledError:
       "ゲスト機能を使うには、Supabase管理画面の Authentication > Providers で「Anonymous Sign-Ins」を有効にしてください。",
     guestCreateError: "ゲストアカウントの作成に失敗しました",
@@ -118,6 +125,8 @@ export const ja = {
     cloudSyncConnected: "Cloud Sync 接続中",
     linkEmailCtaTitle: "メールアドレスでアカウント連携",
     linkEmailCtaDesc: "別の端末でも引き継げるようにデータを保護します",
+    guestRetentionNote:
+      "未連携ゲストは未操作が続くと自動削除されます（曲・フレンドなし: 7日 / 片方あり: 90日 / 両方あり: 360日）。",
     editProfile: "ハンドル・ニックネームを変更",
     favoriteSong: "お気に入りの曲",
     useCoverAsAvatar: "ジャケットをアイコンにする",
@@ -379,7 +388,7 @@ export const ja = {
     reactionListened: "聴いたよ",
     logButton: "記録",
     everyoneTopRated: "みんなの★4〜5",
-    searchPlaceholder: "@ID でふれんず検索",
+    searchPlaceholder: "@ハンドルや名前でふれんず検索",
     copyIdTitle: "@{username} をコピー",
     copyIdButton: "IDコピー",
     pendingStatus: "申請中",

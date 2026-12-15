@@ -88,6 +88,13 @@ export const ko: Messages = {
     guestNoteLine1: "ID가 자동 발급되어 프렌즈 기능도 바로 쓸 수 있어요.",
     guestNoteLine2:
       "핸들·닉네임 변경과 이메일 연동은 나중에 언제든 할 수 있어요.",
+    guestNicknameTitle: "먼저 닉네임을 정해 주세요",
+    guestNicknameSubtitle:
+      "프로필과 프렌즈 화면에 표시되는 이름이에요. 언제든 변경할 수 있어요.",
+    guestNicknameRequired: "닉네임을 입력해 주세요.",
+    guestNicknameSubmit: "이 이름으로 시작하기",
+    guestNicknameHint:
+      "영문 @핸들은 자동으로 발급되며, 이메일 연동도 나중에 언제든 할 수 있어요.",
     anonymousDisabledError:
       '게스트 기능을 사용하려면 Supabase 대시보드의 Authentication > Providers에서 "Anonymous Sign-Ins"를 활성화해 주세요.',
     guestCreateError: "게스트 계정 생성에 실패했습니다",
@@ -120,6 +127,8 @@ export const ko: Messages = {
     cloudSyncConnected: "클라우드 동기화 중",
     linkEmailCtaTitle: "이메일로 계정 연동하기",
     linkEmailCtaDesc: "다른 기기에서도 이어서 쓸 수 있도록 데이터를 보호해요",
+    guestRetentionNote:
+      "미연동 게스트는 미사용 시 자동 삭제됩니다 (곡·친구 없음 7일 / 하나만 있음 90일 / 둘 다 있음 360일).",
     editProfile: "핸들 · 닉네임 변경",
     favoriteSong: "대표 최애곡",
     useCoverAsAvatar: "앨범 커버를 프로필 사진으로",
@@ -380,7 +389,7 @@ export const ko: Messages = {
     reactionListened: "들었어요",
     logButton: "기록",
     everyoneTopRated: "모두의 ★4~5 픽",
-    searchPlaceholder: "@ID로 프렌즈 검색",
+    searchPlaceholder: "@핸들 또는 이름으로 프렌즈 검색",
     copyIdTitle: "@{username} 복사",
     copyIdButton: "ID 복사",
     pendingStatus: "신청 중",

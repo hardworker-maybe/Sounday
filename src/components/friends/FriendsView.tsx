@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -148,6 +148,19 @@ export function FriendsView({
   );
   const [subTab, setSubTab] = useState<FriendsSubTab>("feed");
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  const prevTodayIsoRef = useRef<string>(todayIso);
+
+  useEffect(() => {
+    if (todayIso !== prevTodayIsoRef.current) {
+      const previousToday = prevTodayIsoRef.current;
+      prevTodayIsoRef.current = todayIso;
+      queueMicrotask(() => {
+        setSelectedDate((current) =>
+          current === previousToday ? todayIso : current
+        );
+      });
+    }
+  }, [todayIso]);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [profileModalFriendshipId, setProfileModalFriendshipId] = useState<
     string | null
@@ -884,6 +897,16 @@ export function FriendsView({
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
+
+                {selectedDate !== todayIso && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(todayIso)}
+                    className="liquid-pill shrink-0 whitespace-nowrap rounded-full px-2.5 py-2 text-xs font-semibold text-rose-200 transition active:scale-95 cursor-pointer sm:px-3"
+                  >
+                    {t("calendar.today")}
+                  </button>
+                )}
               </div>
 
               {/* Feed Cards */}

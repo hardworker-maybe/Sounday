@@ -238,7 +238,61 @@ export function SongList({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const activeProfile = currentProfile;
-  const todayIso = useMemo(() => getTodayIso(), []);
+  const [todayIso, setTodayIso] = useState<string>(() => getTodayIso());
+  const prevTodayIsoRef = useRef<string>(todayIso);
+
+  // Keep todayIso in sync across SSR UTC vs local TZ hydration,
+  // midnight rollovers, and PWA / tab foreground resumes.
+  useEffect(() => {
+    let midnightTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const syncToday = () => {
+      const freshToday = getTodayIso();
+      if (freshToday !== prevTodayIsoRef.current) {
+        const previousToday = prevTodayIsoRef.current;
+        prevTodayIsoRef.current = freshToday;
+        setTodayIso(freshToday);
+        setSpotlightDate((current) =>
+          !current || current === previousToday ? freshToday : current
+        );
+      }
+    };
+
+    const scheduleMidnightSync = () => {
+      if (midnightTimer) clearTimeout(midnightTimer);
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        1
+      );
+      const delayMs = Math.max(1000, nextMidnight.getTime() - now.getTime());
+      midnightTimer = setTimeout(() => {
+        syncToday();
+        scheduleMidnightSync();
+      }, delayMs);
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "hidden") return;
+      syncToday();
+      scheduleMidnightSync();
+    };
+
+    queueMicrotask(syncToday);
+    scheduleMidnightSync();
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    return () => {
+      if (midnightTimer) clearTimeout(midnightTimer);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    };
+  }, []);
 
   useEffect(() => {
     if (profile) {
@@ -356,11 +410,15 @@ export function SongList({
     return found ? found[1] : [];
   }, [allDatesGrouped, activeSpotlightDate]);
 
-  // Previous (older) and Next (newer, including today) dates for < > arrows
+  // Previous (older, including today when viewing a future date) and Next (newer, including today) dates for < > arrows
   const prevRecordedDate = useMemo(() => {
-    const older = allDatesGrouped.find(([d]) => d < activeSpotlightDate);
-    return older ? older[0] : null;
-  }, [allDatesGrouped, activeSpotlightDate]);
+    const candidates = new Set<string>(allDatesGrouped.map(([d]) => d));
+    candidates.add(todayIso);
+    const older = Array.from(candidates)
+      .sort((a, b) => b.localeCompare(a))
+      .find((d) => d < activeSpotlightDate);
+    return older ?? null;
+  }, [allDatesGrouped, activeSpotlightDate, todayIso]);
 
   const nextRecordedDate = useMemo(() => {
     const candidates = new Set<string>(allDatesGrouped.map(([d]) => d));
@@ -939,6 +997,13 @@ export function SongList({
   const handleSignOut = async () => {
     const supabase = createClient();
     if (!supabase) return;
+    if (isAnonymous && songs.length === 0) {
+      try {
+        await supabase.rpc("delete_my_empty_guest_account");
+      } catch {
+        // Ignore if migration 004 is not applied yet; continue signing out
+      }
+    }
     await supabase.auth.signOut();
     router.push("/login");
     router.refresh();
@@ -1027,6 +1092,13 @@ export function SongList({
     },
     [readOnly, hasLoadedFriendsQuizData, mode, activeProfile, isSupabaseReady]
   );
+
+  const handleSelectNavSection = (section: NavSection) => {
+    if (section === "day" && activeSection === "day") {
+      setSpotlightDate(todayIso);
+    }
+    setActiveSection(section);
+  };
 
   const navItems: {
     id: NavSection;
@@ -1134,7 +1206,7 @@ export function SongList({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveSection(item.id)}
+                  onClick={() => handleSelectNavSection(item.id)}
                   className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
                     active
                       ? "liquid-pill-active"
@@ -1496,6 +1568,16 @@ export function SongList({
                     >
                       <ChevronRight className="h-4.5 w-4.5" />
                     </button>
+
+                    {activeSpotlightDate !== todayIso && (
+                      <button
+                        type="button"
+                        onClick={() => setSpotlightDate(todayIso)}
+                        className="liquid-pill shrink-0 whitespace-nowrap rounded-full px-2.5 py-2 text-xs font-semibold text-rose-200 transition active:scale-95 cursor-pointer sm:px-3"
+                      >
+                        {t("calendar.today")}
+                      </button>
+                    )}
                   </div>
 
                   {!readOnly && missingArtworkCount > 0 && (
@@ -1943,7 +2025,7 @@ export function SongList({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveSection(item.id)}
+                onClick={() => handleSelectNavSection(item.id)}
                 className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-bold transition active:scale-95 cursor-pointer ${
                   active
                     ? "liquid-pill-active"

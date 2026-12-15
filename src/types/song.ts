@@ -12,6 +12,8 @@ export interface Profile {
   username: string;
   display_name: string | null;
   is_public: boolean;
+  is_anonymous?: boolean;
+  last_active_at?: string;
   favorite_song?: FavoriteSong | null;
   created_at: string;
 }

@@ -258,18 +258,36 @@ export async function searchUsersAction(
     return { data: [] };
   }
 
+  // Prefer RPC that filters out empty default guest accounts in SQL
+  const { data: rpcData, error: rpcError } = await supabase.rpc(
+    "search_discoverable_profiles",
+    {
+      search_query: cleaned,
+      max_results: 12,
+    }
+  );
+
+  if (!rpcError) {
+    return { data: (rpcData as Profile[] | null) ?? [] };
+  }
+
+  // Fallback if migration 004 has not been applied yet
   const { data, error } = await supabase
     .from("profiles")
     .select("*")
     .neq("id", user.id)
     .or(`username.ilike.%${cleaned}%,display_name.ilike.%${cleaned}%`)
-    .limit(12);
+    .limit(24);
 
   if (error) {
     return { error: error.message };
   }
 
-  return { data: (data as Profile[] | null) ?? [] };
+  const profiles = ((data as Profile[] | null) ?? []).filter(
+    (p) => !(p.is_anonymous && p.username.startsWith("guest_"))
+  );
+
+  return { data: profiles.slice(0, 12) };
 }
 
 export async function sendFriendRequestAction(

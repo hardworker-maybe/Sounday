@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   Loader2,
   Lock,
   Mail,
@@ -28,6 +29,8 @@ export function AuthStartScreen({
   const configured = isSupabaseConfigured();
 
   const [tab, setTab] = useState<"login" | "signup">(defaultTab);
+  const [guestStep, setGuestStep] = useState(false);
+  const [guestNickname, setGuestNickname] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
@@ -39,8 +42,23 @@ export function AuthStartScreen({
     text: string;
   } | null>(null);
 
-  const handleGuestStart = async () => {
+  const handleOpenGuestStep = () => {
     setMessage(null);
+    setGuestStep(true);
+  };
+
+  const handleGuestStart = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMessage(null);
+
+    const trimmedNickname = guestNickname.trim();
+    if (!trimmedNickname) {
+      setMessage({
+        type: "error",
+        text: t("auth.guestNicknameRequired"),
+      });
+      return;
+    }
 
     const supabase = createClient();
     if (!supabase) {
@@ -58,7 +76,7 @@ export function AuthStartScreen({
         options: {
           data: {
             username: `guest_${randomSuffix}`,
-            display_name: t("common.guest"),
+            display_name: trimmedNickname.slice(0, 32),
           },
         },
       });
@@ -176,165 +194,237 @@ export function AuthStartScreen({
             </div>
           )}
 
-          {/* Primary Action: Continue as Guest */}
-          <div className="mb-5">
-            <button
-              type="button"
-              onClick={handleGuestStart}
-              disabled={busy || !configured}
-              className="liquid-cta flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold text-white shadow-lg shadow-rose-500/25 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50 cursor-pointer"
-            >
-              {isGuestLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="h-4 w-4" />
+          {guestStep ? (
+            <form onSubmit={handleGuestStart} className="space-y-4">
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setGuestStep(false);
+                    setMessage(null);
+                  }}
+                  aria-label={t("common.back")}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/75 transition hover:bg-white/20 hover:text-white disabled:opacity-50 cursor-pointer"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
+                <div>
+                  <h2 className="text-sm font-bold text-white">
+                    {t("auth.guestNicknameTitle")}
+                  </h2>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-white/55">
+                    {t("auth.guestNicknameSubtitle")}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-white/75">
+                  {t("auth.nicknameLabel")}
+                </label>
+                <div className="relative">
+                  <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
+                  <input
+                    type="text"
+                    value={guestNickname}
+                    onChange={(e) => setGuestNickname(e.target.value)}
+                    placeholder={t("auth.nicknamePlaceholder")}
+                    maxLength={32}
+                    required
+                    autoFocus
+                    className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-3 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
+                  />
+                </div>
+                <p className="mt-2 text-[11px] leading-relaxed text-white/45">
+                  {t("auth.guestNicknameHint")}
+                </p>
+              </div>
+
+              {message && (
+                <p
+                  className={`rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                    message.type === "error"
+                      ? "bg-red-500/15 text-red-300"
+                      : "bg-emerald-500/15 text-emerald-300"
+                  }`}
+                >
+                  {message.text}
+                </p>
               )}
-              {t("auth.guestStartButton")}
-            </button>
-            <p className="mt-2 text-center text-[11px] leading-relaxed text-white/50">
-              {t("auth.guestNoteLine1")}
-              <br />
-              {t("auth.guestNoteLine2")}
-            </p>
-          </div>
 
-          {/* Divider */}
-          <div className="relative my-5 flex items-center">
-            <div className="flex-1 border-t border-white/10" />
-            <span className="px-3 text-[11px] font-medium text-white/40">
-              {t("auth.orWithEmail")}
-            </span>
-            <div className="flex-1 border-t border-white/10" />
-          </div>
+              <button
+                type="submit"
+                disabled={busy || !configured || !guestNickname.trim()}
+                className="liquid-cta flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold text-white shadow-lg shadow-rose-500/25 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+              >
+                {isGuestLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                {t("auth.guestNicknameSubmit")}
+              </button>
+            </form>
+          ) : (
+            <>
+              {/* Primary Action: Continue as Guest */}
+              <div className="mb-5">
+                <button
+                  type="button"
+                  onClick={handleOpenGuestStep}
+                  disabled={busy || !configured}
+                  className="liquid-cta flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold text-white shadow-lg shadow-rose-500/25 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  {t("auth.guestStartButton")}
+                </button>
+                <p className="mt-2 text-center text-[11px] leading-relaxed text-white/50">
+                  {t("auth.guestNoteLine1")}
+                  <br />
+                  {t("auth.guestNoteLine2")}
+                </p>
+              </div>
 
-          {/* Tab switcher */}
-          <div className="mb-4 grid grid-cols-2 rounded-2xl border border-white/10 bg-white/[0.03] p-1">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setTab("signup");
-                setMessage(null);
-              }}
-              className={`rounded-xl py-2 text-xs font-semibold transition cursor-pointer ${
-                tab === "signup"
-                  ? "bg-white text-zinc-950"
-                  : "text-white/55 hover:text-white"
-              }`}
-            >
-              {t("auth.signupTab")}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setTab("login");
-                setMessage(null);
-              }}
-              className={`rounded-xl py-2 text-xs font-semibold transition cursor-pointer ${
-                tab === "login"
-                  ? "bg-white text-zinc-950"
-                  : "text-white/55 hover:text-white"
-              }`}
-            >
-              {t("auth.loginTab")}
-            </button>
-          </div>
+              {/* Divider */}
+              <div className="relative my-5 flex items-center">
+                <div className="flex-1 border-t border-white/10" />
+                <span className="px-3 text-[11px] font-medium text-white/40">
+                  {t("auth.orWithEmail")}
+                </span>
+                <div className="flex-1 border-t border-white/10" />
+              </div>
 
-          <form onSubmit={handleEmailSubmit} className="space-y-3.5">
-            {tab === "signup" && (
-              <>
+              {/* Tab switcher */}
+              <div className="mb-4 grid grid-cols-2 rounded-2xl border border-white/10 bg-white/[0.03] p-1">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setTab("signup");
+                    setMessage(null);
+                  }}
+                  className={`rounded-xl py-2 text-xs font-semibold transition cursor-pointer ${
+                    tab === "signup"
+                      ? "bg-white text-zinc-950"
+                      : "text-white/55 hover:text-white"
+                  }`}
+                >
+                  {t("auth.signupTab")}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setTab("login");
+                    setMessage(null);
+                  }}
+                  className={`rounded-xl py-2 text-xs font-semibold transition cursor-pointer ${
+                    tab === "login"
+                      ? "bg-white text-zinc-950"
+                      : "text-white/55 hover:text-white"
+                  }`}
+                >
+                  {t("auth.loginTab")}
+                </button>
+              </div>
+
+              <form onSubmit={handleEmailSubmit} className="space-y-3.5">
+                {tab === "signup" && (
+                  <>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-white/75">
+                        {t("auth.handleLabel")}
+                      </label>
+                      <div className="relative">
+                        <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
+                        <input
+                          type="text"
+                          value={username}
+                          onChange={(e) => setUsername(e.target.value)}
+                          placeholder={t("auth.handlePlaceholder")}
+                          required
+                          className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-white/75">
+                        {t("auth.nicknameLabel")}
+                      </label>
+                      <input
+                        type="text"
+                        value={displayName}
+                        onChange={(e) => setDisplayName(e.target.value)}
+                        placeholder={t("auth.nicknamePlaceholder")}
+                        className="w-full rounded-2xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
+                      />
+                    </div>
+                  </>
+                )}
+
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-white/75">
-                    {t("auth.handleLabel")}
+                    {t("auth.emailLabel")}
                   </label>
                   <div className="relative">
-                    <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
+                    <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
                     <input
-                      type="text"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder={t("auth.handlePlaceholder")}
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder={t("auth.emailPlaceholder")}
                       required
                       className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
                     />
                   </div>
                 </div>
+
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-white/75">
-                    {t("auth.nicknameLabel")}
+                    {t("auth.passwordLabel")}
                   </label>
-                  <input
-                    type="text"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder={t("auth.nicknamePlaceholder")}
-                    className="w-full rounded-2xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
-                  />
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={t("auth.passwordPlaceholder")}
+                      minLength={6}
+                      required
+                      className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
+                    />
+                  </div>
                 </div>
-              </>
-            )}
 
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-white/75">
-                {t("auth.emailLabel")}
-              </label>
-              <div className="relative">
-                <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={t("auth.emailPlaceholder")}
-                  required
-                  className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
-                />
-              </div>
-            </div>
+                {message && (
+                  <p
+                    className={`rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                      message.type === "error"
+                        ? "bg-red-500/15 text-red-300"
+                        : "bg-emerald-500/15 text-emerald-300"
+                    }`}
+                  >
+                    {message.text}
+                  </p>
+                )}
 
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-white/75">
-                {t("auth.passwordLabel")}
-              </label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={t("auth.passwordPlaceholder")}
-                  minLength={6}
-                  required
-                  className="w-full rounded-2xl border border-white/15 bg-white/[0.04] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-white/35 focus:border-rose-400 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            {message && (
-              <p
-                className={`rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
-                  message.type === "error"
-                    ? "bg-red-500/15 text-red-300"
-                    : "bg-emerald-500/15 text-emerald-300"
-                }`}
-              >
-                {message.text}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy || !configured}
-              className="liquid-pill flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-semibold text-white transition hover:bg-white/15 disabled:opacity-50 cursor-pointer"
-            >
-              {isLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <UserPlus className="h-4 w-4" />
-              )}
-              {tab === "login" ? t("auth.loginSubmit") : t("auth.signupSubmit")}
-            </button>
-          </form>
+                <button
+                  type="submit"
+                  disabled={busy || !configured}
+                  className="liquid-pill flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-semibold text-white transition hover:bg-white/15 disabled:opacity-50 cursor-pointer"
+                >
+                  {isLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <UserPlus className="h-4 w-4" />
+                  )}
+                  {tab === "login" ? t("auth.loginSubmit") : t("auth.signupSubmit")}
+                </button>
+              </form>
+            </>
+          )}
         </div>
       </div>
     </div>

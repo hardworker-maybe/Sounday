@@ -349,23 +349,28 @@ export function AccountMenuModal({
 
             {/* Guest Account Linking CTA */}
             {isAnonymous && (
-              <button
-                type="button"
-                onClick={() => setView("link")}
-                className="mb-3 flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/12 px-3.5 py-3 text-left transition hover:bg-amber-500/20 cursor-pointer"
-              >
-                <div className="flex items-start gap-2.5">
-                  <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                  <div>
-                    <p className="text-xs font-bold text-amber-100">
-                      {t("account.linkEmailCtaTitle")}
-                    </p>
-                    <p className="mt-0.5 text-[11px] leading-snug text-amber-200/75">
-                      {t("account.linkEmailCtaDesc")}
-                    </p>
+              <div className="mb-3 space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => setView("link")}
+                  className="flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/12 px-3.5 py-3 text-left transition hover:bg-amber-500/20 cursor-pointer"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                    <div>
+                      <p className="text-xs font-bold text-amber-100">
+                        {t("account.linkEmailCtaTitle")}
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-snug text-amber-200/75">
+                        {t("account.linkEmailCtaDesc")}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              </button>
+                </button>
+                <p className="px-1 text-[10px] leading-relaxed text-white/45">
+                  {t("account.guestRetentionNote")}
+                </p>
+              </div>
             )}
 
             {/* Quick Actions */}
