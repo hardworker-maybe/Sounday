@@ -304,7 +304,9 @@ export function SongList({
 
   useEffect(() => {
     if (profile) {
-      setCurrentProfile(profile);
+      queueMicrotask(() => {
+        setCurrentProfile(profile);
+      });
     }
   }, [profile]);
 
@@ -592,7 +594,13 @@ export function SongList({
         setIsAudioPlaying(true);
       }
     },
-    [playingSongId]
+    [
+      playingSongId,
+      setIsAudioPlaying,
+      setExternalPlayingSong,
+      setExternalQueue,
+      setPlayingSongId,
+    ]
   );
 
   const handlePlayExternalSong = useCallback(
@@ -607,7 +615,13 @@ export function SongList({
         setIsAudioPlaying(true);
       }
     },
-    [playingSongId]
+    [
+      playingSongId,
+      setIsAudioPlaying,
+      setExternalPlayingSong,
+      setExternalQueue,
+      setPlayingSongId,
+    ]
   );
 
   const handlePrevTrack = useCallback(() => {
@@ -617,7 +631,14 @@ export function SongList({
       if (externalPlayingSong) setExternalPlayingSong(target);
       setIsAudioPlaying(true);
     }
-  }, [playingIndex, playableQueue, externalPlayingSong]);
+  }, [
+    playingIndex,
+    playableQueue,
+    externalPlayingSong,
+    setPlayingSongId,
+    setExternalPlayingSong,
+    setIsAudioPlaying,
+  ]);
 
   const handleNextTrack = useCallback(() => {
     if (playingIndex >= 0 && playingIndex < playableQueue.length - 1) {
@@ -626,7 +647,14 @@ export function SongList({
       if (externalPlayingSong) setExternalPlayingSong(target);
       setIsAudioPlaying(true);
     }
-  }, [playingIndex, playableQueue, externalPlayingSong]);
+  }, [
+    playingIndex,
+    playableQueue,
+    externalPlayingSong,
+    setPlayingSongId,
+    setExternalPlayingSong,
+    setIsAudioPlaying,
+  ]);
 
   const unifiedAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioPlayer = useUnifiedAudioPlayer({
@@ -1134,10 +1162,22 @@ export function SongList({
       setQuizModalMode(nextMode);
 
       if (!readOnly && !hasLoadedFriendsQuizData) {
+        const collectMembers = (
+          friendsList: { friend: Profile }[],
+          songsList: FriendSongLog[]
+        ): Profile[] => {
+          const map = new Map<string, Profile>();
+          for (const f of friendsList) map.set(f.friend.id, f.friend);
+          for (const s of songsList) {
+            if (!map.has(s.author.id)) map.set(s.author.id, s.author);
+          }
+          return Array.from(map.values());
+        };
+
         if (mode === "local") {
           const demo = buildDemoFriendsData(activeProfile);
           setFriendsQuizData({
-            friends: demo.friends.map((f) => f.friend),
+            friends: collectMembers(demo.friends, demo.friendSongs),
             friendSongs: demo.friendSongs,
           });
           setHasLoadedFriendsQuizData(true);
@@ -1146,7 +1186,10 @@ export function SongList({
             .then((res) => {
               if (res.data) {
                 setFriendsQuizData({
-                  friends: res.data.friends.map((f) => f.friend),
+                  friends: collectMembers(
+                    res.data.friends,
+                    res.data.friendSongs
+                  ),
                   friendSongs: res.data.friendSongs,
                 });
                 setHasLoadedFriendsQuizData(true);
@@ -1158,7 +1201,15 @@ export function SongList({
         }
       }
     },
-    [readOnly, hasLoadedFriendsQuizData, mode, activeProfile, isSupabaseReady]
+    [
+      readOnly,
+      hasLoadedFriendsQuizData,
+      mode,
+      activeProfile,
+      isSupabaseReady,
+      setIsAudioPlaying,
+      setQuizModalMode,
+    ]
   );
 
   const handleSelectNavSection = (section: NavSection) => {

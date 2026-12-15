@@ -202,8 +202,10 @@ export function MusicQuizModal({
   // Reset transient celebration state & stop audio when closed
   useEffect(() => {
     if (!isOpen) {
-      stopAudio();
-      setJustAnsweredOutcome(null);
+      queueMicrotask(() => {
+        stopAudio();
+        setJustAnsweredOutcome(null);
+      });
     }
   }, [isOpen, stopAudio]);
 

@@ -244,8 +244,17 @@ export function FriendsView({
   }, [totalBadge, onBadgeCountChange]);
 
   useEffect(() => {
+    const memberMap = new Map<string, Profile>();
+    for (const f of data.friends) {
+      memberMap.set(f.friend.id, f.friend);
+    }
+    for (const s of data.friendSongs) {
+      if (!memberMap.has(s.author.id)) {
+        memberMap.set(s.author.id, s.author);
+      }
+    }
     onQuizDataChange?.({
-      friends: data.friends.map((f) => f.friend),
+      friends: Array.from(memberMap.values()),
       friendSongs: data.friendSongs,
     });
   }, [data.friends, data.friendSongs, onQuizDataChange]);
@@ -355,6 +364,16 @@ export function FriendsView({
     () => new Set(data.friends.map((f) => f.friend.id)),
     [data.friends]
   );
+
+  const latestSongByUser = useMemo(() => {
+    const map = new Map<string, FriendSongLog>();
+    for (const song of data.friendSongs) {
+      if (!map.has(song.user_id)) {
+        map.set(song.user_id, song);
+      }
+    }
+    return map;
+  }, [data.friendSongs]);
 
   const allKnownMemberIds = useMemo(() => {
     const ids = new Set<string>();
@@ -1362,6 +1381,7 @@ export function FriendsView({
                   {data.friends.map((item) => {
                     const f = item.friend;
                     const match = tasteMatches.get(f.id);
+                    const latestSong = latestSongByUser.get(f.id) ?? null;
                     const name = f.display_name || f.username;
                     const recsFromFriend = data.receivedRecommendations.filter(
                       (r) => r.sender_id === f.id
@@ -1403,8 +1423,10 @@ export function FriendsView({
                                 </span>
                               )}
                             </div>
-                            <div className="truncate text-[10px] text-white/50">
-                              @{f.username}
+                            <div className="truncate text-[10px] text-white/55">
+                              {latestSong
+                                ? `🎵 ${latestSong.title}`
+                                : `@${f.username}`}
                             </div>
                           </div>
                         </button>

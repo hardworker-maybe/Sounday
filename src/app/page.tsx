@@ -7,6 +7,13 @@ import type { Profile, SongLog } from "@/types/song";
 
 export const dynamic = "force-dynamic";
 
+const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+
+function isLastActiveStale(lastActiveAt?: string | null): boolean {
+  const lastActiveMs = lastActiveAt ? Date.parse(lastActiveAt) : 0;
+  return !Number.isFinite(lastActiveMs) || Date.now() - lastActiveMs > TWELVE_HOURS_MS;
+}
+
 export default async function HomePage() {
   const supabaseReady = isSupabaseConfigured();
 
@@ -30,11 +37,7 @@ export default async function HomePage() {
 
         const typedProfile = profile as Profile | null;
         if (typedProfile && "last_active_at" in typedProfile) {
-          const lastActiveMs = typedProfile.last_active_at
-            ? Date.parse(typedProfile.last_active_at)
-            : 0;
-          const twelveHoursMs = 12 * 60 * 60 * 1000;
-          if (!Number.isFinite(lastActiveMs) || Date.now() - lastActiveMs > twelveHoursMs) {
+          if (isLastActiveStale(typedProfile.last_active_at)) {
             await supabase
               .from("profiles")
               .update({ last_active_at: new Date().toISOString() })
