@@ -44,10 +44,18 @@ export function I18nProvider({
   children,
 }: I18nProviderProps) {
   const router = useRouter();
-  const [locale, setLocaleState] = useState<Locale>(initialLocale);
-  const [messages, setMessages] = useState<Messages>(initialMessages);
+  const [override, setOverride] = useState<{
+    locale: Locale;
+    messages: Messages;
+  } | null>(null);
   const [isLoadingDict, setIsLoadingDict] = useState(false);
   const [isPending, startTransition] = useTransition();
+
+  const locale = override?.locale ?? initialLocale;
+  const messages =
+    override && override.locale !== initialLocale
+      ? override.messages
+      : initialMessages;
 
   const setLocale = useCallback(
     async (next: Locale) => {
@@ -80,8 +88,7 @@ export function I18nProvider({
         }
 
         const nextDict = await loadDictionary(next);
-        setLocaleState(next);
-        setMessages(nextDict);
+        setOverride({ locale: next, messages: nextDict });
 
         startTransition(() => {
           router.refresh();
