@@ -71,6 +71,31 @@ export const en: Messages = {
     iosTitle: "Use as an app",
     iosInstruction: 'Tap Share below → "Add to Home Screen"',
   },
+  notifications: {
+    localModeNote: "Log in with a cloud account to enable push notifications.",
+    devicePushTitle: "Receive push notifications on this device",
+    devicePushOn: "Push notifications are active on this device",
+    devicePushOff: "Turn on to receive song gifts and daily reminders",
+    iosHomeScreenHint:
+      "On iPhone / iPad, add Sounday to your Home Screen and open it from there to enable push notifications.",
+    unsupportedBrowser: "This browser does not support Web Push notifications.",
+    permissionDenied:
+      "Notifications are blocked in your browser or OS settings. Please allow them to enable.",
+    notConfigured:
+      "Server push keys (VAPID) are not configured yet. Please set the environment variables.",
+    migrationRequired:
+      "Database migration (006_push_notifications.sql) needs to be applied.",
+    subscribeFailed: "Failed to register push notifications.",
+    enabledToast: "Push notifications enabled!",
+    disabledToast: "Push notifications turned off on this device.",
+    giftTitle: "Song gift alerts",
+    giftDesc: "Get notified right away when someone sends you a song",
+    dailyTitle: "Daily logging reminder",
+    dailyDesc: "Only sent at your chosen hour if you haven't logged a song yet",
+    reminderTimeLabel: "Reminder time",
+    sendTestButton: "Send test notification",
+    testSent: "Test notification sent! It should arrive within seconds.",
+  },
   offline: {
     title: "You're offline",
     description:
@@ -102,6 +127,7 @@ export const en: Messages = {
     orWithEmail: "or continue with email",
     signupTab: "Sign up",
     loginTab: "Log in",
+    firstTimeTab: "New here",
     handleLabel: "Handle (@ID · editable later)",
     handlePlaceholder: "e.g. music_lover",
     handleInvalid:
@@ -131,9 +157,13 @@ export const en: Messages = {
   },
   account: {
     titleMenu: "Account",
+    tabProfile: "Profile",
+    tabSettings: "Settings",
     titleEdit: "Edit Profile",
     titleLink: "Link Email Address",
     titleSignout: "Log Out?",
+    titleNotifications: "Push Notifications",
+    notificationsMenu: "Notifications",
     localMode: "Local Mode",
     guestMode: "Guest Session",
     cloudSyncConnected: "Cloud Sync Active",
@@ -141,12 +171,14 @@ export const en: Messages = {
     linkEmailCtaDesc: "Back up your logs and access them on other devices",
     guestRetentionNote:
       "Unlinked guest accounts are auto-deleted after inactivity (7d if empty, 90d with songs or friends, 360d with both).",
-    editProfile: "Edit handle & nickname",
+    editProfile: "Edit profile",
     favoriteSong: "Favorite track",
-    useCoverAsAvatar: "Use cover art as avatar",
-    openPublicProfile: "Open public profile",
+    useCoverAsAvatar: "Use as avatar",
+    openPublicProfile: "Public profile",
     openShareStudio: "Open Share Studio",
+    shareShort: "Share",
     copyInviteButton: "Invite a friend (URL + passphrase)",
+    copyInviteShort: "Invite",
     copyInviteCopied: "Invite copied!",
     copyInviteTemplate: "Let's log music together on Sounday 🎧\nURL: {url}\nPassphrase: {passphrase}",
     signOut: "Log out",

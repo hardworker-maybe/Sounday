@@ -230,6 +230,7 @@ export function SongList({
   const [isThemeStudioOpen, setIsThemeStudioOpen] = useState(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [isFavoritePickerOpen, setIsFavoritePickerOpen] = useState(false);
+  const [openGiftsOnFriendsMount, setOpenGiftsOnFriendsMount] = useState(false);
   const [quizModalMode, setQuizModalMode] = useState<QuizMode | null>(null);
   const [dailyQuizHistory, setDailyQuizHistory] =
     useState<DailyQuizHistoryMap>({});
@@ -308,7 +309,14 @@ export function SongList({
         setCurrentProfile(profile);
       });
     }
-  }, [profile]);
+    if (mode === "supabase") {
+      try {
+        window.localStorage.setItem("sounday_has_account", "1");
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [profile, mode]);
 
   // Load daily quiz history from localStorage for the active profile
   useEffect(() => {
@@ -801,6 +809,32 @@ export function SongList({
     );
     setIsFormOpen(true);
   };
+
+  // Handle push notification deep links (/?open=gifts or /?open=add)
+  useEffect(() => {
+    if (readOnly || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const openTarget = params.get("open");
+    if (!openTarget) return;
+
+    if (openTarget === "gifts") {
+      queueMicrotask(() => {
+        setActiveSection("friends");
+        setOpenGiftsOnFriendsMount(true);
+      });
+    } else if (openTarget === "add") {
+      queueMicrotask(() => {
+        setEditingSong(null);
+        setDefaultFormDate(todayIso);
+        setIsFormOpen(true);
+      });
+    }
+
+    params.delete("open");
+    const nextSearch = params.toString();
+    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+    window.history.replaceState(null, "", nextUrl);
+  }, [readOnly, todayIso]);
 
   // CRUD handlers
   const handleSaveSong = async (input: SongLogInput, editingId?: string) => {
@@ -2061,6 +2095,10 @@ export function SongList({
               onShowToast={showToast}
               onBadgeCountChange={setFriendsBadgeCount}
               onQuizDataChange={handleFriendsQuizDataChange}
+              initialOpenGifts={openGiftsOnFriendsMount}
+              onInitialOpenGiftsHandled={() =>
+                setOpenGiftsOnFriendsMount(false)
+              }
             />
           )}
 

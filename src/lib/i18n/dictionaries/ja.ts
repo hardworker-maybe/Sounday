@@ -69,6 +69,32 @@ export const ja = {
     iosTitle: "アプリとして使う",
     iosInstruction: "下の共有ボタン →「ホーム画面に追加」をタップ",
   },
+  notifications: {
+    localModeNote:
+      "プッシュ通知を使うにはクラウドアカウントでログインしてください。",
+    devicePushTitle: "この端末でプッシュ通知を受け取る",
+    devicePushOn: "通知を受け取れる状態です",
+    devicePushOff: "ONにすると曲ギフトやリマインダーが届きます",
+    iosHomeScreenHint:
+      "iPhone / iPad では「ホーム画面に追加」したアプリから開くとプッシュ通知をONにできます。",
+    unsupportedBrowser: "このブラウザはプッシュ通知に対応していません。",
+    permissionDenied:
+      "ブラウザまたは端末の設定で通知がブロックされています。設定から許可してください。",
+    notConfigured:
+      "サーバー側のプッシュ通知キー（VAPID）が未設定です。環境変数を設定してください。",
+    migrationRequired:
+      "通知テーブル（006_push_notifications.sql）の適用が必要です。",
+    subscribeFailed: "プッシュ通知の登録に失敗しました。",
+    enabledToast: "プッシュ通知をONにしました！",
+    disabledToast: "この端末のプッシュ通知をOFFにしました。",
+    giftTitle: "曲ギフトの受信通知",
+    giftDesc: "メンバーから曲ギフトが届いたときにリアルタイムで通知",
+    dailyTitle: "毎日の記録リマインダー",
+    dailyDesc: "まだ記録していない日だけ指定時刻にお知らせ",
+    reminderTimeLabel: "通知する時刻",
+    sendTestButton: "テスト通知を送る",
+    testSent: "テスト通知を送信しました！数秒以内に届きます。",
+  },
   offline: {
     title: "オフラインです",
     description:
@@ -99,6 +125,7 @@ export const ja = {
     orWithEmail: "またはメールアドレスで",
     signupTab: "メールで新規登録",
     loginTab: "ログイン",
+    firstTimeTab: "はじめての方",
     handleLabel: "ハンドル（@ID・後から変更可）",
     handlePlaceholder: "例: music_lover",
     handleInvalid:
@@ -127,9 +154,13 @@ export const ja = {
   },
   account: {
     titleMenu: "アカウント",
+    tabProfile: "プロフィール",
+    tabSettings: "設定",
     titleEdit: "プロフィール編集",
     titleLink: "メールアドレスでアカウント連携",
     titleSignout: "ログアウトの確認",
+    titleNotifications: "プッシュ通知設定",
+    notificationsMenu: "プッシュ通知",
     localMode: "ローカルモード",
     guestMode: "ゲスト利用中",
     cloudSyncConnected: "Cloud Sync 接続中",
@@ -137,12 +168,14 @@ export const ja = {
     linkEmailCtaDesc: "別の端末でも引き継げるようにデータを保護します",
     guestRetentionNote:
       "未連携ゲストは未操作が続くと自動削除されます（曲・やり取りなし: 7日 / 片方あり: 90日 / 両方あり: 360日）。",
-    editProfile: "ハンドル・ニックネームを変更",
+    editProfile: "プロフィール編集",
     favoriteSong: "お気に入りの曲",
-    useCoverAsAvatar: "ジャケットをアイコンにする",
-    openPublicProfile: "公開プロフィールを開く",
+    useCoverAsAvatar: "アイコンにする",
+    openPublicProfile: "公開プロフィール",
     openShareStudio: "シェアスタジオを開く",
+    shareShort: "シェア",
     copyInviteButton: "友達を招待（URL＋あいことば）",
+    copyInviteShort: "招待",
     copyInviteCopied: "招待文をコピーしました！",
     copyInviteTemplate: "Soundayで曲を記録しよう🎧\nURL: {url}\nあいことば: {passphrase}",
     signOut: "ログアウト",

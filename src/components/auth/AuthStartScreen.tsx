@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -28,6 +28,16 @@ interface AuthStartScreenProps {
 
 type AuthStep = "invite" | "register" | "guest" | "login";
 
+const HAS_ACCOUNT_STORAGE_KEY = "sounday_has_account";
+
+function markDeviceHasAccount(): void {
+  try {
+    window.localStorage.setItem(HAS_ACCOUNT_STORAGE_KEY, "1");
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function AuthStartScreen({
   defaultTab = "signup",
 }: AuthStartScreenProps) {
@@ -38,6 +48,19 @@ export function AuthStartScreen({
   const [step, setStep] = useState<AuthStep>(
     defaultTab === "login" ? "login" : "invite"
   );
+
+  useEffect(() => {
+    if (defaultTab === "login") return;
+    try {
+      if (window.localStorage.getItem(HAS_ACCOUNT_STORAGE_KEY) === "1") {
+        queueMicrotask(() => {
+          setStep("login");
+        });
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [defaultTab]);
   const [passphrase, setPassphrase] = useState("");
   const [isVerifyingInvite, setIsVerifyingInvite] = useState(false);
 
@@ -117,6 +140,7 @@ export function AuthStartScreen({
         }
         throw error;
       }
+      markDeviceHasAccount();
       router.push("/");
       router.refresh();
     } catch (err) {
@@ -150,6 +174,7 @@ export function AuthStartScreen({
           password,
         });
         if (error) throw error;
+        markDeviceHasAccount();
         router.push("/");
         router.refresh();
       } else {
@@ -174,6 +199,7 @@ export function AuthStartScreen({
         });
         if (error) throw error;
 
+        markDeviceHasAccount();
         if (data.session) {
           router.push("/");
           router.refresh();
@@ -222,6 +248,42 @@ export function AuthStartScreen({
               <p className="mt-1 text-amber-200/80">
                 {t("auth.supabaseUnsetBody")}
               </p>
+            </div>
+          )}
+
+          {/* Top-level Mode Switcher: First Time (Invite) vs Returning Login */}
+          {(step === "invite" || step === "login") && (
+            <div className="mb-5 grid grid-cols-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setStep("invite");
+                  setMessage(null);
+                }}
+                className={`rounded-xl py-2 text-xs font-bold transition cursor-pointer ${
+                  step === "invite"
+                    ? "bg-white text-zinc-950 shadow-sm"
+                    : "text-white/60 hover:text-white"
+                }`}
+              >
+                {t("auth.firstTimeTab")}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setStep("login");
+                  setMessage(null);
+                }}
+                className={`rounded-xl py-2 text-xs font-bold transition cursor-pointer ${
+                  step === "login"
+                    ? "bg-white text-zinc-950 shadow-sm"
+                    : "text-white/60 hover:text-white"
+                }`}
+              >
+                {t("auth.loginTab")}
+              </button>
             </div>
           )}
 
@@ -520,27 +582,9 @@ export function AuthStartScreen({
             </>
           )}
 
-          {/* RETURNING USER LOGIN */}
+          {/* RETURNING USER LOGIN (no passphrase required) */}
           {step === "login" && (
             <div className="space-y-4">
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setStep("invite");
-                    setMessage(null);
-                  }}
-                  aria-label={t("common.back")}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/75 transition hover:bg-white/20 hover:text-white disabled:opacity-50 cursor-pointer"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                </button>
-                <h2 className="text-sm font-bold text-white">
-                  {t("auth.loginTab")}
-                </h2>
-              </div>
-
               <form onSubmit={handleEmailSubmit} className="space-y-3.5">
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-white/75">

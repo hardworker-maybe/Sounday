@@ -1,4 +1,4 @@
-const CACHE_NAME = "sounday-pwa-v2";
+const CACHE_NAME = "sounday-pwa-v3";
 const OFFLINE_URL = "/offline";
 
 const PRECACHE_URLS = [
@@ -86,4 +86,70 @@ self.addEventListener("fetch", (event) => {
       })
     );
   }
+});
+
+// Web Push notification handler
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "Sounday",
+    body: "",
+    url: "/",
+    tag: "sounday-notification",
+    icon: "/icons/icon-192x192.png",
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = {
+        ...payload,
+        ...parsed,
+      };
+    } catch {
+      payload.body = event.data.text();
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title || "Sounday", {
+      body: payload.body || "",
+      icon: payload.icon || "/icons/icon-192x192.png",
+      badge: "/icons/icon-192x192.png",
+      tag: payload.tag || "sounday-notification",
+      data: {
+        url: payload.url || "/",
+      },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetPath =
+    (event.notification.data && event.notification.data.url) || "/";
+  const targetUrl = new URL(targetPath, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((windowClients) => {
+        for (const client of windowClients) {
+          if (client.url.startsWith(self.location.origin)) {
+            if ("navigate" in client) {
+              return client.navigate(targetUrl).then((navigated) => {
+                if (navigated && "focus" in navigated) {
+                  return navigated.focus();
+                }
+                return client.focus();
+              });
+            }
+            return client.focus();
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(targetUrl);
+        }
+        return undefined;
+      })
+  );
 });
