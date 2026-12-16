@@ -309,7 +309,14 @@ export function SongList({
         setCurrentProfile(profile);
       });
     }
-  }, [profile]);
+    if (mode === "supabase") {
+      try {
+        window.localStorage.setItem("sounday_has_account", "1");
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [profile, mode]);
 
   // Load daily quiz history from localStorage for the active profile
   useEffect(() => {
