@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   Bell,
   Check,
+  ChevronRight,
   Cloud,
   Copy,
   Disc3,
@@ -32,6 +33,7 @@ import { updateProfileAction } from "@/lib/actions/songs";
 import { createClient } from "@/lib/supabase/client";
 
 type ModalView = "menu" | "edit" | "link" | "signout" | "notifications";
+type MenuTab = "profile" | "settings";
 
 interface AccountMenuModalProps {
   isOpen: boolean;
@@ -106,6 +108,7 @@ export function AccountMenuModal({
 }: AccountMenuModalProps) {
   const { t } = useI18n();
   const [view, setView] = useState<ModalView>("menu");
+  const [activeTab, setActiveTab] = useState<MenuTab>("profile");
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   // Profile edit state
@@ -133,6 +136,7 @@ export function AccountMenuModal({
     queueMicrotask(() => {
       if (!isOpen) {
         setView("menu");
+        setActiveTab("profile");
         setIsSigningOut(false);
         setEditMessage(null);
         setLinkMessage(null);
@@ -343,7 +347,7 @@ export function AccountMenuModal({
         {view === "menu" && (
           <>
             {/* Profile Summary Card */}
-            <div className="liquid-card mb-4 flex items-center gap-3.5 rounded-2xl p-3.5">
+            <div className="liquid-card mb-3.5 flex items-center gap-3.5 rounded-2xl p-3.5">
               <ProfileAvatar profile={profile} className="h-11 w-11 text-base" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-bold text-white">
@@ -372,178 +376,253 @@ export function AccountMenuModal({
               </div>
             </div>
 
-            {/* Guest Account Linking CTA */}
-            {isAnonymous && (
-              <div className="mb-3 space-y-1.5">
-                <button
-                  type="button"
-                  onClick={() => setView("link")}
-                  className="flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/12 px-3.5 py-3 text-left transition hover:bg-amber-500/20 cursor-pointer"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                    <div>
-                      <p className="text-xs font-bold text-amber-100">
-                        {t("account.linkEmailCtaTitle")}
-                      </p>
-                      <p className="mt-0.5 text-[11px] leading-snug text-amber-200/75">
-                        {t("account.linkEmailCtaDesc")}
-                      </p>
-                    </div>
-                  </div>
-                </button>
-                <p className="px-1 text-[10px] leading-relaxed text-white/45">
-                  {t("account.guestRetentionNote")}
-                </p>
-              </div>
-            )}
-
-            {/* Quick Actions */}
-            <div className="space-y-1.5">
+            {/* 2-Tab Segmented Control */}
+            <div
+              role="tablist"
+              aria-label={t("nav.accountMenu")}
+              className="mb-3.5 grid grid-cols-2 gap-1 rounded-2xl bg-white/[0.06] p-1"
+            >
               <button
                 type="button"
-                onClick={() => {
-                  setEditUsername(profile.username);
-                  setEditDisplayName(profile.display_name ?? "");
-                  setEditMessage(null);
-                  setView("edit");
-                }}
-                className="flex w-full items-center justify-between rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
+                role="tab"
+                aria-selected={activeTab === "profile"}
+                onClick={() => setActiveTab("profile")}
+                className={`rounded-xl py-1.5 text-xs font-bold transition cursor-pointer ${
+                  activeTab === "profile"
+                    ? "bg-white text-zinc-950 shadow-sm"
+                    : "text-white/65 hover:text-white"
+                }`}
               >
-                <span className="flex items-center gap-2.5">
-                  <Pencil className="h-4 w-4 text-fuchsia-300" />
-                  {t("account.editProfile")}
-                </span>
-                <span className="max-w-[110px] truncate text-[11px] text-white/45">
-                  @{profile.username}
-                </span>
+                {t("account.tabProfile")}
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "settings"}
+                onClick={() => setActiveTab("settings")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-bold transition cursor-pointer ${
+                  activeTab === "settings"
+                    ? "bg-white text-zinc-950 shadow-sm"
+                    : "text-white/65 hover:text-white"
+                }`}
+              >
+                <span>{t("account.tabSettings")}</span>
+                {isAnonymous && activeTab !== "settings" && (
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full bg-amber-400"
+                  />
+                )}
+              </button>
+            </div>
 
-              {onOpenFavoritePicker && (
+            {/* Tab Panels (stacked in same grid cell to keep height identical) */}
+            <div className="grid">
+              {/* TAB 1: PROFILE */}
+              <div
+                role="tabpanel"
+                aria-hidden={activeTab !== "profile"}
+                inert={activeTab !== "profile"}
+                className={`col-start-1 row-start-1 flex flex-col gap-2 ${
+                  activeTab === "profile"
+                    ? ""
+                    : "pointer-events-none invisible select-none"
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => {
-                    onClose();
-                    onOpenFavoritePicker();
+                    setEditUsername(profile.username);
+                    setEditDisplayName(profile.display_name ?? "");
+                    setEditMessage(null);
+                    setView("edit");
                   }}
                   className="flex w-full items-center justify-between gap-2 rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5">
-                    <Sparkles className="h-4 w-4 text-rose-300" />
-                    {t("account.favoriteSong")}
+                    <Pencil className="h-4 w-4 text-fuchsia-300" />
+                    {t("account.editProfile")}
                   </span>
-                  <span className="max-w-[130px] truncate text-[11px] text-white/55">
-                    {favoriteSong ? favoriteSong.title : t("common.unset")}
-                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 text-white/35" />
                 </button>
-              )}
 
-              {favoriteSong?.artwork_url && onToggleFavoriteAvatar && (
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={useFavoriteAsAvatar}
-                  onClick={() => onToggleFavoriteAvatar(!useFavoriteAsAvatar)}
-                  className="flex w-full items-center justify-between gap-2 rounded-2xl bg-white/[0.06] px-3.5 py-2.5 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
+                {(onOpenFavoritePicker ||
+                  (favoriteSong?.artwork_url && onToggleFavoriteAvatar)) && (
+                  <div className="divide-y divide-white/[0.08] overflow-hidden rounded-2xl bg-white/[0.06]">
+                    {onOpenFavoritePicker && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenFavoritePicker();
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.08] cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Sparkles className="h-4 w-4 text-rose-300" />
+                          {t("account.favoriteSong")}
+                        </span>
+                        <span className="max-w-[130px] truncate text-[11px] text-white/55">
+                          {favoriteSong ? favoriteSong.title : t("common.unset")}
+                        </span>
+                      </button>
+                    )}
+
+                    {favoriteSong?.artwork_url && onToggleFavoriteAvatar && (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={useFavoriteAsAvatar}
+                        onClick={() =>
+                          onToggleFavoriteAvatar(!useFavoriteAsAvatar)
+                        }
+                        className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-semibold text-white/85 transition hover:bg-white/[0.08] cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <ImageIcon className="h-4 w-4 text-amber-300" />
+                          {t("account.useCoverAsAvatar")}
+                        </span>
+                        <span
+                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition ${
+                            useFavoriteAsAvatar ? "bg-rose-500" : "bg-white/20"
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                              useFavoriteAsAvatar
+                                ? "translate-x-4.5"
+                                : "translate-x-1"
+                            }`}
+                          />
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <Link
+                  href={`/u/${profile.username}`}
+                  onClick={onClose}
+                  className="flex w-full items-center justify-between gap-2 rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12]"
                 >
                   <span className="flex items-center gap-2.5">
-                    <ImageIcon className="h-4 w-4 text-amber-300" />
-                    {t("account.useCoverAsAvatar")}
+                    <ExternalLink className="h-4 w-4 text-sky-300" />
+                    {t("account.openPublicProfile")}
                   </span>
-                  <span
-                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition ${
-                      useFavoriteAsAvatar ? "bg-rose-500" : "bg-white/20"
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
-                        useFavoriteAsAvatar ? "translate-x-4.5" : "translate-x-1"
-                      }`}
-                    />
-                  </span>
-                </button>
-              )}
-
-              <Link
-                href={`/u/${profile.username}`}
-                onClick={onClose}
-                className="flex w-full items-center justify-between rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12]"
-              >
-                <span className="flex items-center gap-2.5">
-                  <ExternalLink className="h-4 w-4 text-sky-300" />
-                  {t("account.openPublicProfile")}
-                </span>
-                <span className="max-w-[110px] truncate text-[11px] text-white/45">
-                  /u/{profile.username}
-                </span>
-              </Link>
-
-              <button
-                type="button"
-                onClick={() => setView("notifications")}
-                className="flex w-full items-center justify-between gap-2 rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Bell className="h-4 w-4 text-amber-300" />
-                  {t("account.notificationsMenu")}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenShareHub();
-                }}
-                className="flex w-full items-center gap-2.5 rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
-              >
-                <Share2 className="h-4 w-4 text-rose-300" />
-                {t("account.openShareStudio")}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleCopyInvite}
-                className="flex w-full items-center justify-between gap-2 rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
-              >
-                <span className="flex items-center gap-2.5">
-                  {inviteCopied ? (
-                    <Check className="h-4 w-4 text-emerald-300" />
-                  ) : (
-                    <Copy className="h-4 w-4 text-emerald-300" />
-                  )}
-                  {inviteCopied
-                    ? t("account.copyInviteCopied")
-                    : t("account.copyInviteButton")}
-                </span>
-              </button>
-            </div>
-
-            {/* Language Switcher */}
-            <div className="mt-4 rounded-2xl bg-white/[0.04] p-3">
-              <LanguageSwitcher variant="grid" />
-            </div>
-
-            {/* Destructive / Auth Section */}
-            <div className="mt-4 border-t border-white/10 pt-3.5">
-              {mode === "local" ? (
-                <Link
-                  href="/login"
-                  onClick={onClose}
-                  className="liquid-cta flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-white"
-                >
-                  {t("nav.cloudLogin")}
+                  <ChevronRight className="h-3.5 w-3.5 text-white/35" />
                 </Link>
-              ) : (
+
+                <div className="grid grid-cols-2 gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    title={t("account.openShareStudio")}
+                    onClick={() => {
+                      onClose();
+                      onOpenShareHub();
+                    }}
+                    className="flex items-center justify-center gap-2 rounded-2xl bg-white/[0.06] px-3 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
+                  >
+                    <Share2 className="h-4 w-4 text-rose-300" />
+                    <span className="truncate">{t("account.shareShort")}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    title={t("account.copyInviteButton")}
+                    onClick={handleCopyInvite}
+                    className="flex items-center justify-center gap-2 rounded-2xl bg-white/[0.06] px-3 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
+                  >
+                    {inviteCopied ? (
+                      <Check className="h-4 w-4 text-emerald-300" />
+                    ) : (
+                      <Copy className="h-4 w-4 text-emerald-300" />
+                    )}
+                    <span className="truncate">
+                      {inviteCopied
+                        ? t("common.copiedShort")
+                        : t("account.copyInviteShort")}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* TAB 2: SETTINGS */}
+              <div
+                role="tabpanel"
+                aria-hidden={activeTab !== "settings"}
+                inert={activeTab !== "settings"}
+                className={`col-start-1 row-start-1 flex flex-col gap-3 ${
+                  activeTab === "settings"
+                    ? ""
+                    : "pointer-events-none invisible select-none"
+                }`}
+              >
+                {/* Guest Account Linking CTA */}
+                {isAnonymous && (
+                  <div className="space-y-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setView("link")}
+                      className="flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-500/12 px-3.5 py-3 text-left transition hover:bg-amber-500/20 cursor-pointer"
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                        <div>
+                          <p className="text-xs font-bold text-amber-100">
+                            {t("account.linkEmailCtaTitle")}
+                          </p>
+                          <p className="mt-0.5 text-[11px] leading-snug text-amber-200/75">
+                            {t("account.linkEmailCtaDesc")}
+                          </p>
+                        </div>
+                      </div>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-amber-200/60" />
+                    </button>
+                    <p className="px-1 text-[10px] leading-relaxed text-white/45">
+                      {t("account.guestRetentionNote")}
+                    </p>
+                  </div>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => setView("signout")}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-500/12 px-4 py-2.5 text-xs font-semibold text-rose-300 ring-1 ring-rose-400/20 transition hover:bg-rose-500/22 hover:text-rose-200 cursor-pointer"
+                  onClick={() => setView("notifications")}
+                  className="flex w-full items-center justify-between gap-2 rounded-2xl bg-white/[0.06] px-3.5 py-3 text-xs font-semibold text-white/90 transition hover:bg-white/[0.12] cursor-pointer"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
-                  {t("account.signOut")}
+                  <span className="flex items-center gap-2.5">
+                    <Bell className="h-4 w-4 text-amber-300" />
+                    {t("account.notificationsMenu")}
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 text-white/35" />
                 </button>
-              )}
+
+                {/* Language Switcher */}
+                <div className="rounded-2xl bg-white/[0.04] p-3">
+                  <LanguageSwitcher variant="grid" />
+                </div>
+
+                {/* Destructive / Auth Section */}
+                <div className="mt-auto border-t border-white/10 pt-3">
+                  {mode === "local" ? (
+                    <Link
+                      href="/login"
+                      onClick={onClose}
+                      className="liquid-cta flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-white"
+                    >
+                      {t("nav.cloudLogin")}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setView("signout")}
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-500/12 px-4 py-2.5 text-xs font-semibold text-rose-300 ring-1 ring-rose-400/20 transition hover:bg-rose-500/22 hover:text-rose-200 cursor-pointer"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      {t("account.signOut")}
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </>
         )}
